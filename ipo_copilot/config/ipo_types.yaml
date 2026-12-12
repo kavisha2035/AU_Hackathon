@@ -1,0 +1,2 @@
+mainboard: {platform: NSE Mainboard, lot_size_source: rhp, sections: all}
+sme:       {platform: NSE Emerge,    lot_size_source: rhp, sections: all, notes: "thresholds/eligibility differ; mark N/A not fail"}

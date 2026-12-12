@@ -1,0 +1,122 @@
+"""IC note: sections from template config; every item labelled FACT / CALC / AI NARRATIVE with source+page.
+Recommendation is left for the human. Missing data marks N/A, never breaks other sections."""
+from __future__ import annotations
+from dataclasses import dataclass, field
+from decimal import Decimal
+from pathlib import Path
+import yaml
+from app.core.models import CalculatedMetric, ComplianceTest, ExtractedField, Label
+from typing import Callable
+from app.generate.narrative import NarrativeLLM, draft_section_ex, fmt
+
+HUMAN = "[To be completed by reviewer]"
+
+
+@dataclass
+class Item:
+    label: Label; text: str; source: str = ""
+
+
+@dataclass
+class Section:
+    key: str; title: str; items: list[Item] = field(default_factory=list)
+    narrative: str | None = None; narrative_note: str = ""; reviewer_status: str = "pending"
+    @property
+    def populated(self) -> bool:
+        # an item only counts if it carries data: ": N/A" (fact or calc) and "N/A for this IPO type" do not
+        return any(": N/A" not in i.text and "N/A for this IPO type" not in i.text for i in self.items) or bool(self.narrative)
+
+
+def load_template(ipo_type: str, path="config/ic_note_template.yaml") -> dict:
+    return yaml.safe_load(open(path, encoding="utf-8"))[ipo_type]
+
+
+def build_records(fields: list[ExtractedField], metrics: list[CalculatedMetric]) -> dict[str, str]:
+    r = {f.name: fmt(f.value, f.unit) for f in fields if f.value is not None}
+    r.update({m.metric: fmt(m.result, m.unit) for m in metrics if m.result is not None})
+    return r
+
+
+def build_note(ipo_type: str, fields: list[ExtractedField], metrics: list[CalculatedMetric],
+               tests: list[ComplianceTest], anchor: dict | None, llm: NarrativeLLM | None,
+               extra_records: dict[str, str] | None = None,
+               context_for: Callable[[str], str | None] | None = None, template_path="config/ic_note_template.yaml") -> list[Section]:
+    tpl = load_template(ipo_type, template_path)
+    F = {f.name: f for f in fields}; M = {m.metric: m for m in metrics}
+    rec = {**build_records(fields, metrics), **(extra_records or {})}
+    na_rules = set(tpl.get("na_rules", []))
+    out = []
+    for spec in tpl["sections"]:
+        s = Section(spec["key"], spec["title"])
+        if spec.get("human_only"):
+            s.items.append(Item(Label.NARRATIVE, f"Recommendation: {HUMAN}"))
+            s.items.append(Item(Label.NARRATIVE, f"Proposed amount / scenario chosen: {HUMAN}"))
+            out.append(s); continue
+        for n in spec["fields"]:
+            f = F.get(n)
+            if f is None or f.value is None:
+                s.items.append(Item(Label.FACT, f"{n}: N/A"))
+            else:
+                s.items.append(Item(Label.FACT, f"{n}: {fmt(f.value, f.unit)}" + (f" ({f.period})" if f.period else ""),
+                                    f"{f.doc_id} p{f.page}"))
+        for n in spec["metrics"]:
+            m = M.get(n)
+            s.items.append(Item(Label.CALC, f"{n}: {fmt(m.result)}  [{m.formula}]" if m and m.result is not None
+                                else f"{n}: N/A" + (f" ({m.exception})" if m and m.exception else ""),
+                                "system calculation"))
+        if spec.get("anchor") and anchor:
+            for k in ("top10_share_pct", "anchor_share_of_qib_pct", "lockin_30d_pct", "lockin_90d_pct"):
+                s.items.append(Item(Label.CALC, f"{k}: {fmt(anchor.get(k))}", "anchor analysis"))
+            for c, v in anchor["category_split_pct"].items():
+                s.items.append(Item(Label.CALC, f"split_{c}: {fmt(v)}", "anchor analysis"))
+        if spec.get("compliance"):
+            for t in tests:
+                na = t.rule_id in na_rules
+                s.items.append(Item(Label.CALC, f"{t.rule_id}{' [' + t.scenario + ']' if t.scenario else ''} "
+                                    f"(clause {t.clause or 'n/a'}): " + ("N/A for this IPO type" if na else
+                                    f"{t.status.value.upper()}; actual {t.actual}; threshold {t.threshold}"),
+                                    "policy engine"))
+        avail = [p for p in spec["placeholders"] if p in rec]      # only placeholders that have a verified value
+        ctx = context_for(spec["rhp_section"]) if (context_for and spec.get("rhp_section")) else None
+        if llm and (avail or ctx):
+            s.narrative, s.narrative_note = draft_section_ex(llm, spec["title"], avail, rec, ctx)
+        out.append(s)
+    return out
+
+
+def completeness(sections: list[Section]) -> float:
+    """Share of sections populated (human-only sections excluded)."""
+    body = [s for s in sections if s.key != "recommendation"]
+    return sum(s.populated for s in body) / len(body) * 100
+
+
+def write_docx(sections: list[Section], path, title="IC Note (DRAFT)") -> None:
+    from docx import Document
+    d = Document(); d.add_heading(title, 0)
+    d.add_paragraph("Labels: [FACT] extracted from source; [CALC] system calculation; [AI] AI-generated narrative. "
+                    "All outputs require human review. This draft makes no investment decision.")
+    tag = {Label.FACT: "FACT", Label.CALC: "CALC", Label.NARRATIVE: "AI"}
+    for s in sections:
+        d.add_heading(s.title, 1)
+        for i in s.items:
+            d.add_paragraph(f"[{tag[i.label]}] {i.text}" + (f"  (source: {i.source})" if i.source else ""))
+        if s.narrative:
+            d.add_paragraph(f"[AI] {s.narrative}")
+        d.add_paragraph(f"Reviewer status: {s.reviewer_status}")
+    d.save(str(path))
+
+
+def write_pdf(sections: list[Section], path, title="IC Note (DRAFT)") -> None:
+    """Simple PDF via PyMuPDF (no Word/LibreOffice dependency)."""
+    import fitz
+    lines = [title, ""]
+    tag = {Label.FACT: "FACT", Label.CALC: "CALC", Label.NARRATIVE: "AI"}
+    for s in sections:
+        lines += [s.title.upper()] + [f"[{tag[i.label]}] {i.text}" + (f" (src: {i.source})" if i.source else "") for i in s.items]
+        if s.narrative: lines.append(f"[AI] {s.narrative}")
+        lines.append("")
+    doc = fitz.open(); per = 48
+    for k in range(0, len(lines), per):
+        pg = doc.new_page()
+        pg.insert_textbox(fitz.Rect(40, 40, 555, 800), "\n".join(lines[k:k + per]), fontsize=9)
+    doc.save(str(path)); doc.close()

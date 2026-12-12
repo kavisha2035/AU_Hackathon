@@ -1,0 +1,15 @@
+[project]
+name = "ipo-copilot"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi", "uvicorn", "python-multipart", "pydantic>=2", "pyyaml", "pymupdf", "pdfplumber",
+  "openpyxl", "python-docx", "sqlalchemy", "psycopg[binary]", "anthropic",
+]
+[project.optional-dependencies]
+dev = ["pytest", "httpx"]
+ocr = ["paddleocr", "pytesseract"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+[tool.setuptools.packages.find]
+include = ["app*"]

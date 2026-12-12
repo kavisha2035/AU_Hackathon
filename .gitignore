@@ -1,0 +1,21 @@
+# case data and uploaded documents (confidential)
+ipo_copilot/data/
+# dependencies / build output
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+# generated benchmark output
+ipo_copilot/benchmark/out*/
+# secrets
+.env
+*.key
+# bank-provided reference documents and generated deck artefacts (not part of the code)
+/UC2_IPO_Note_and_Investment_Working_Automation*.pdf
+/IPO_Copilot_AUthority_UC2_Idea_Phase_v2.*
+/build/
+/render/
+/make_deck.py

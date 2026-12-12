@@ -1,0 +1,75 @@
+"""Loads versioned rules (config), enforces the version lock, runs all seven checks and limits
+for each bid scenario. Thresholds come from config, not code."""
+from __future__ import annotations
+from dataclasses import dataclass, field
+from decimal import Decimal
+import yaml
+from app.core.models import CheckStatus as S, ComplianceTest
+from app.policy import engine as pe, rating as rt
+
+D, CR = Decimal, Decimal("1e7")
+
+
+@dataclass
+class Scenario:
+    name: str
+    amount: Decimal | None            # INR
+
+
+@dataclass
+class Exposure:                       # from Capital Market Exposure summary (INR); internal: never in prompts
+    issuer_existing: Decimal | None = None
+    annual_ipo_existing: Decimal | None = None
+    capmkt_existing: Decimal | None = None
+    industry_group_existing: Decimal | None = None
+    issuer_limit: Decimal | None = None
+    annual_ipo_limit: Decimal | None = None
+    capmkt_limit: Decimal | None = None
+
+
+@dataclass
+class IPOInputs:
+    price_lo: Decimal | None = None
+    price_hi: Decimal | None = None
+    post_issue_shares: Decimal | None = None
+    public_shares: Decimal | None = None
+    pats: list = field(default_factory=list)          # preceding 3 years, oldest first
+    ratings: list = field(default_factory=list)
+
+
+def load_rules(path="config/policy/rules.yaml") -> dict:
+    return yaml.safe_load(open(path, encoding="utf-8"))
+
+
+def run_all(inp: IPOInputs, scenarios: list[Scenario], exp: Exposure, cfg: dict,
+            uploaded_checksum: str | None) -> tuple[list[ComplianceTest], str | None]:
+    """Returns (tests, blocked_reason). If blocked, every test is forced to MANUAL_REVIEW."""
+    R = {r["rule_id"]: r for r in cfg["rules"]}
+    th = lambda k, d: D(str(R[k]["threshold"])) if k in R and str(R[k]["threshold"]).replace(".", "").isdigit() else d
+    price = inp.price_hi
+    t: list[ComplianceTest] = []
+
+    st, actual, why = rt.evaluate(inp.ratings)
+    t.append(ComplianceTest(rule_id="CREDIT_RATING", clause="", threshold="BBB- stable", actual=actual, status=st, note=why))
+    t.append(pe.min_mcap(inp.price_lo, inp.price_hi, inp.post_issue_shares, th("MIN_MCAP", D(2000))))
+    t.append(pe.profitability(inp.pats))
+    t.append(pe.free_float(inp.public_shares, inp.post_issue_shares, th("FREE_FLOAT_MIN", D(10))))
+    t.append(pe.stop_loss(price))
+    for s in scenarios:
+        t.append(pe.bank_holding(s.amount, price, inp.post_issue_shares, s.name, th("BANK_HOLDING_MAX", D(1))))
+        ind_lim = th("INDUSTRY_GROUP_MAX", D(50)) * CR
+        t.append(pe.limit_check("INDUSTRY_GROUP_MAX", exp.industry_group_existing, s.amount, ind_lim, s.name))
+        t.append(pe.limit_check("ISSUER_LIMIT", exp.issuer_existing, s.amount, exp.issuer_limit, s.name))
+        t.append(pe.limit_check("ANNUAL_IPO_LIMIT", exp.annual_ipo_existing, s.amount, exp.annual_ipo_limit, s.name))
+        t.append(pe.limit_check("CAPMKT_EXPOSURE_LIMIT", exp.capmkt_existing, s.amount, exp.capmkt_limit, s.name))
+    for x in t:
+        x.clause = R.get(x.rule_id, {}).get("clause", "")
+    reason = None
+    try:
+        pe.assert_policy_ok(cfg.get("policy_checksum"), uploaded_checksum, cfg["rules"])
+    except pe.PolicyBlocked as e:
+        reason = str(e)
+        for x in t:
+            x.note = f"BLOCKED ({reason}); computed {x.status.value}. {x.note}".strip()
+            x.status = S.MANUAL_REVIEW
+    return t, reason

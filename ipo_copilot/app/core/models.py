@@ -1,0 +1,62 @@
+"""Core records (UC2 spec section 5). Money/ratios use Decimal and are never rounded in storage."""
+from __future__ import annotations
+from datetime import datetime
+from decimal import Decimal
+from enum import Enum
+from pydantic import BaseModel, Field
+
+
+class Confidentiality(str, Enum):
+    PUBLIC = "public"; INTERNAL = "internal"; CONFIDENTIAL = "confidential"
+
+
+class Role(str, Enum):
+    ANALYST = "analyst"; REVIEWER = "reviewer"; APPROVER = "approver"
+
+
+class ValidationStatus(str, Enum):
+    VERIFIED = "verified"; LOW_CONFIDENCE = "low_confidence"; CONFLICT = "conflict"
+    MISSING = "missing"; CORRECTED = "corrected"
+
+
+class Label(str, Enum):
+    FACT = "extracted_fact"; CALC = "system_calculation"; NARRATIVE = "ai_narrative"
+
+
+class CheckStatus(str, Enum):
+    PASS = "pass"; FAIL = "fail"; CONDITIONAL = "conditional"
+    MANUAL_REVIEW = "manual_review"; MONITORING = "monitoring"
+
+
+class Document(BaseModel):
+    doc_id: str; file_name: str; doc_type: str; version: str | None = None
+    source_owner: str; confidentiality: Confidentiality; checksum: str
+    ingested_at: datetime; retrieved_at: datetime | None = None  # retrieved_at for market snapshots
+
+
+class ExtractedField(BaseModel):
+    name: str; value: Decimal | str | None = None; unit: str | None = None
+    period: str | None = None; doc_id: str | None = None; page: int | None = None
+    excerpt: str | None = None; confidence: float = 0.0
+    status: ValidationStatus = ValidationStatus.MISSING
+    critical: bool = False
+    confidentiality: Confidentiality = Confidentiality.PUBLIC
+    citation_ack: str | None = None   # reviewer acknowledgement of an unverified citation
+    candidates: list[dict] = Field(default_factory=list)  # raw table/LLM candidates, kept for reviewer
+
+
+class CalculatedMetric(BaseModel):
+    metric: str; result: Decimal | None; formula: str
+    inputs: dict[str, Decimal | None]; unit: str; period: str | None = None
+    exception: str | None = None  # e.g. "input missing", "division by zero"
+
+
+class ComplianceTest(BaseModel):
+    rule_id: str; clause: str; threshold: str; actual: str | None
+    status: CheckStatus; note: str = ""; scenario: str | None = None
+
+
+class AuditEvent(BaseModel):
+    actor: str; action: str; timestamp: datetime; field: str | None = None
+    before: str | None = None; after: str | None = None
+    reason: str | None = None; version: int = 1

@@ -1,0 +1,14 @@
+# Section list per IPO type. Sections whose data is unavailable are kept and marked N/A.
+common: &common
+  - {key: executive_summary, title: "Executive Summary", fields: [price_band_lower, price_band_upper, fresh_issue_size], metrics: [pe], placeholders: [price_band_upper, post_issue_mcap]}
+  - {key: company_industry, title: "Company and Industry Profile", fields: [], metrics: [], placeholders: [], rhp_section: "Our Business"}
+  - {key: issue_details, title: "Issue Details", fields: [price_band_lower, price_band_upper, fresh_issue_size, post_issue_shares, public_shareholding_post_issue], metrics: [], placeholders: [post_issue_shares]}
+  - {key: financial_analysis, title: "Financial Analysis", fields: [restated_pat_fy24, restated_pat_fy25, restated_pat_fy26], metrics: [pat_margin, revenue_growth, roe, roce, debt_to_equity], placeholders: [restated_pat_fy26]}
+  - {key: strengths, title: "Strengths", fields: [], metrics: [], placeholders: [], rhp_section: "Our Business"}
+  - {key: risks, title: "Risks", fields: [promoter_pledge], metrics: [], placeholders: [], rhp_section: "Risk Factors"}
+  - {key: valuation, title: "Valuation", fields: [], metrics: [pe, price_to_book, ev_to_ebitda, ev_to_sales], placeholders: [post_issue_mcap, pe]}
+  - {key: anchor_assessment, title: "Anchor Assessment", fields: [anchor_amount], metrics: [], placeholders: [anchor_amount], anchor: true}
+  - {key: compliance_status, title: "Compliance Status", fields: [], metrics: [], placeholders: [], compliance: true}
+  - {key: recommendation, title: "Recommendation", fields: [], metrics: [], placeholders: [], human_only: true}
+mainboard: {platform: NSE Mainboard, sections: *common}
+sme: {platform: NSE Emerge, sections: *common, na_rules: [MIN_MCAP]}

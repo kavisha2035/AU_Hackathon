@@ -1,0 +1,18 @@
+body{font:14px system-ui,sans-serif;margin:0;color:#1d2433;background:#f6f7f9}
+header{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid #dde}
+.spacer{flex:1}.pill{background:#eef;border-radius:10px;padding:2px 8px}
+.queue{padding:8px 16px;background:#fff8e6;border-bottom:1px solid #eed}
+.msg{padding:8px 16px}.msg.ok{background:#e8f6ec}.msg.err{background:#fde8e8}.err{color:#b42318}
+.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;padding:12px 16px}
+section{background:#fff;border:1px solid #dde;border-radius:6px;padding:10px 12px;overflow:auto;max-height:70vh}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #eef}
+tbody tr{cursor:pointer}tr.sel{background:#eef3ff}
+.tag{padding:1px 6px;border-radius:8px;font-size:12px;background:#eee}
+.tag.verified,.tag.pass{background:#d9f2e0}.tag.conflict,.tag.fail{background:#fbd5d5}
+.tag.low_confidence,.tag.conditional,.tag.manual_review{background:#fdeccb}.tag.missing{background:#e4e4e8}
+.tag.corrected,.tag.monitoring{background:#d8e6fb}
+.page{max-width:100%;border:1px solid #ccd;margin:6px 0}blockquote{margin:6px 0;padding:4px 8px;background:#f3f4f8}
+textarea,input{width:100%;box-sizing:border-box;margin:4px 0;padding:6px}header input,.row input{width:auto}
+.btns{display:flex;gap:6px;margin:6px 0}.row{display:flex;gap:6px}.muted{color:#778}
+button{padding:6px 12px;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.5}
+.conflict{border-top:1px solid #eef;padding:8px 0}.obs{display:block;margin:3px 0}.obs input{width:auto;margin-right:6px}

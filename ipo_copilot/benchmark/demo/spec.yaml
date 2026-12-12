@@ -1,0 +1,18 @@
+# Case spec. Paths are relative to this file. Replace the synthetic pack with the Tonbo pack.
+case_id: demo
+ipo_type: mainboard
+documents:
+  - {path: synthetic_rhp.pdf, doc_type: rhp, owner: synthetic}
+gold: gold.yaml
+manual_minutes: 480          # analyst's measured manual first-draft time
+review_minutes: 60           # measured reviewer time on the system draft
+scenarios: [{name: A, amount: 40000000}, {name: B, amount: 120000000}]
+exposure: {issuer_existing: 0, annual_ipo_existing: 0, capmkt_existing: 0, industry_group_existing: 450000000,
+           issuer_limit: 1000000000, annual_ipo_limit: 1000000000, capmkt_limit: 1000000000}
+ratings: [{grade: BBB, outlook: stable, entity: issuer}]
+policy_inputs: {price_lo: 650, price_hi: 700, post_issue_shares: 57282100, public_shares: 6000000, pats: [10, 20, 68.54]}
+period: FY26
+fin_inputs: {revenue: 500, ebitda: 120, pat: 68.54, total_debt: 40, net_worth: 400, ebit: 100, capital_employed: 440,
+             shares: 57.2821, price: 700, prev_revenue: 400, prev_pat: 50, cash: 30}
+# sample_working: {path: sample_ipo_working.xlsx, cells: {pat_margin: "Financials!C12"}}   # bank's sample, saved by Excel
+# sample_ic_note: sample_ic_note.docx

@@ -1,0 +1,11 @@
+# Illustrative rule set. Clause refs and checksum MUST be filled from the OCR'd policy extract
+# and verified by a human before automated conclusions are allowed.
+policy_checksum: null        # sha256 of the policy extract this was encoded from
+rules:
+  - {rule_id: CREDIT_RATING,   clause: TBD, metric: rating,                   threshold: "BBB- stable", verified: false}
+  - {rule_id: MIN_MCAP,        clause: TBD, metric: post_issue_mcap_cr,        operator: ">=", threshold: 2000, unit: INR_cr, verified: false}
+  - {rule_id: PROFITABILITY,   clause: TBD, metric: pat_3y,                    threshold: "all positive", verified: false}
+  - {rule_id: FREE_FLOAT_MIN,  clause: TBD, metric: free_float_pct,            operator: ">=", threshold: 10, unit: percent, verified: false}
+  - {rule_id: BANK_HOLDING_MAX, clause: TBD, metric: bank_post_issue_holding_pct, operator: "<", threshold: 1.0, unit: percent, verified: false}
+  - {rule_id: INDUSTRY_GROUP_MAX, clause: TBD, metric: industry_group_exposure_cr, operator: "<=", threshold: 50, unit: INR_cr, verified: false}
+  - {rule_id: STOP_LOSS,       clause: TBD, metric: stop_loss_trigger,         threshold: 0.05, verified: false}

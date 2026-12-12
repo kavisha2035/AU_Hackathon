@@ -1,0 +1,12 @@
+# Defined once, reused for any IPO. critical => missing blocks dependent checks.
+# aliases: row labels the table parser looks for. type: number | text
+fields:
+  - {name: price_band_upper, group: issue, critical: true, type: number, unit: INR, rhp_section: "Basic Terms of the Offer", aliases: ["price band upper", "cap price", "upper end of the price band"]}
+  - {name: price_band_lower, group: issue, critical: true, type: number, unit: INR, rhp_section: "Basic Terms of the Offer", aliases: ["price band lower", "floor price", "lower end of the price band"]}
+  - {name: fresh_issue_size, group: issue, critical: true, type: number, unit: INR_cr, rhp_section: "Objects of the Offer", aliases: ["fresh issue"]}
+  - {name: post_issue_shares, group: issue, critical: true, type: number, unit: shares, rhp_section: "Capital Structure", aliases: ["equity shares outstanding after the offer", "post-offer paid-up", "post offer equity shares"]}
+  - {name: restated_pat_fy24, group: financial, critical: true, type: number, unit: INR_mn, period: FY24, rhp_section: "Restated Financial Information", aliases: ["profit for the year", "restated profit after tax", "profit after tax"]}
+  - {name: restated_pat_fy25, group: financial, critical: true, type: number, unit: INR_mn, period: FY25, rhp_section: "Restated Financial Information", aliases: ["profit for the year", "restated profit after tax", "profit after tax"]}
+  - {name: restated_pat_fy26, group: financial, critical: true, type: number, unit: INR_mn, period: FY26, rhp_section: "Restated Financial Information", aliases: ["profit for the year", "restated profit after tax", "profit after tax"]}
+  - {name: public_shareholding_post_issue, group: issue, critical: true, type: number, unit: shares, rhp_section: "Capital Structure", aliases: ["public shareholding", "public"]}
+  - {name: promoter_pledge, group: risk, critical: false, type: text, rhp_section: "Capital Structure", aliases: ["pledge", "encumbrance"]}

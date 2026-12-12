@@ -1,0 +1,9 @@
+# SYNTHETIC gold set for the synthetic RHP only. For Tonbo, hand-label from the real RHP.
+fields:
+  price_band_upper: {value: 700, page: 1}
+  price_band_lower: {value: 650, page: 1}
+  post_issue_shares: {value: 57282100, page: 2}
+  public_shareholding_post_issue: {value: 6000000, page: 2}
+  fresh_issue_size: {value: 0, page: 3}
+  promoter_pledge: {value: null}
+  restated_pat_fy26: {value: 68.54, page: 4}
