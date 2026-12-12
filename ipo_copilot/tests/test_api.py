@@ -1,3 +1,4 @@
+from app.extract.extractor import load_fields
 import fitz
 from fastapi.testclient import TestClient
 from app.api import main
@@ -23,7 +24,7 @@ def test_end_to_end(tmp_path, monkeypatch):
     assert r.status_code == 200 and r.json()["checksum"].startswith("sha256:")
     assert c.post("/cases/t1/documents", data={"doc_type": "market_snapshot", "source_owner": "nse"},
                   files={"file": ("s.txt", b"x")}, headers=H("analyst")).status_code == 400   # needs retrieved_at
-    assert c.post("/cases/t1/extract", headers=H("analyst")).json()["fields"] == 9
+    assert c.post("/cases/t1/extract", headers=H("analyst")).json()["fields"] == len(load_fields())  # whole catalogue (>= 100 fields)
     fl = c.get("/cases/t1/fields", headers=H("analyst")).json()
     assert all(x["value"] is None for x in fl)                                       # nothing fabricated
     assert c.post("/cases/t1/fields/price_band_upper/correct", json={"value": "700", "reason": ""},
@@ -73,12 +74,13 @@ def test_conflicts_resolution_and_outputs(tmp_path, monkeypatch):
            {"field": "price_band_upper", "value": "710", "source_type": "market_snapshot", "doc_id": "snap-1"},
            {"field": "price_band_lower", "value": "650", "source_type": "rhp", "doc_id": "rhp-001"},
            {"field": "price_band_lower", "value": "650.00", "source_type": "market_snapshot", "doc_id": "snap-1"}]
-    assert c.put("/cases/t3/observations", json=obs, headers=H("analyst")).json() == {"conflicts": 1}
+    assert c.put("/cases/t3/observations", json=obs, headers=H("analyst")).status_code == 403     # analysts may not set observations
+    assert c.put("/cases/t3/observations", json=obs, headers=H("reviewer")).status_code == 409    # needs a review session (audit)
+    c.post("/cases/t3/extract", headers=H("analyst"))
+    assert c.put("/cases/t3/observations", json=obs, headers=H("reviewer")).json()["conflicts"] == 1
     g = c.get("/cases/t3/conflicts", headers=H("analyst")).json()
     assert g[0]["field"] == "price_band_upper" and g[0]["suggested"] == "rhp-001" and not g[0]["resolved"]
     body = {"chosen_index": 0, "rationale": "RHP governs"}
-    assert c.post("/cases/t3/conflicts/price_band_upper/resolve", json=body, headers=H("reviewer")).status_code == 409  # no session yet
-    c.post("/cases/t3/extract", headers=H("analyst"))
     assert c.post("/cases/t3/conflicts/price_band_upper/resolve", json=body, headers=H("analyst")).status_code == 403
     assert c.post("/cases/t3/conflicts/price_band_upper/resolve", json={**body, "rationale": " "}, headers=H("reviewer")).status_code == 409
     assert c.post("/cases/t3/conflicts/price_band_upper/resolve", json=body, headers=H("reviewer")).status_code == 200

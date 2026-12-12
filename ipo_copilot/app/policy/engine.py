@@ -19,6 +19,10 @@ def assert_policy_ok(rules_checksum: str | None, uploaded_checksum: str | None, 
     bad = [r["rule_id"] for r in rules if not r.get("verified")]
     if bad:
         raise PolicyBlocked(f"unverified rules: {bad}")
+    from app.policy.verify import is_unresolved       # a rule flagged verified must also carry a real clause reference
+    noclause = [r["rule_id"] for r in rules if is_unresolved(r.get("clause"))]
+    if noclause:
+        raise PolicyBlocked(f"clause reference missing (TBD) for rules: {noclause}")
 
 
 def _t(rule, status, actual, thr, note="", scenario=None, clause="TBD"):

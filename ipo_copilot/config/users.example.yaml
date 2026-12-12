@@ -1,0 +1,6 @@
+# Copy to config/users.yaml (git-ignored) and replace the hashes.
+# Generate: python -m app.auth hash      (prompts for a password, min. 12 characters)
+users:
+  - {username: analyst1,  role: analyst,  password_hash: "pbkdf2_sha256$REPLACE_ME"}
+  - {username: reviewer1, role: reviewer, password_hash: "pbkdf2_sha256$REPLACE_ME"}
+  - {username: approver1, role: approver, password_hash: "pbkdf2_sha256$REPLACE_ME"}

@@ -47,7 +47,7 @@ def test_run_blocked_until_locked():
 
 def test_run_locked_results():
     cfg = load_rules(); cfg["policy_checksum"] = "sha256:abc"
-    for r in cfg["rules"]: r["verified"] = True
+    for r in cfg["rules"]: r["verified"] = True; r["clause"] = "SYNTHETIC-TEST"
     exp = Exposure(D(0), D(0), D(0), D(45) * D("1e7"), D("1e9"), D("1e9"), D("1e9"))
     t, why = run_all(_inputs(), [Scenario("A", D(4) * D("1e7")), Scenario("B", D(10) * D("1e7")), Scenario("C", None)],
                      exp, cfg, "sha256:abc")

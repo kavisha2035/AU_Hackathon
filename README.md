@@ -16,13 +16,13 @@ Outputs per approved version: `IPO_Working.xlsx` (live formulas), IC Note (`.doc
 
 Built and tested end to end on a synthetic RHP, and **extraction has been run on the real Tonbo RHP** (554 pages, no PDF outline) against the hand-labelled gold set: 8 of 8 scored fields match with deterministic rules only, no LLM. Not yet run on the rest of the Tonbo pack (anchor letter, ads, exposure summary, policy) or with a live LLM. Known gaps:
 
-- Policy rules in `config/policy/rules.yaml` are placeholders (clause refs `TBD`, no checksum, unverified). **While unverified, every policy result is forced to MANUAL_REVIEW.** A human must fill clauses from the scanned policy and set the checksum.
+- Policy rules in `config/policy/rules.yaml` are placeholders: every clause reference is `TBD`, there is no policy version or checksum, and nothing is verified, because the bank's policy document has not been supplied. **Until all rules are verified, carry a real clause and the uploaded policy's checksum matches, every policy result is forced to MANUAL_REVIEW.** The machinery is built and tested on synthetic text: a person copies each rule's `clause`, verbatim `quote` and `threshold` from the real policy, then `python -m app.policy.verify --policy <file> --version <v> --effective-date <d> --write <out.yaml>` records the document's sha256 and marks a rule verified only if its clause, quote and threshold are found in the policy text. The Policy sheet and the audit log record the version, checksums and how many rules are verified.
 - Parsers for anchor letter, NSE snapshots, ads, exposure summary, ratings and policy do not exist yet. Exposure, ratings and anchor allocations are entered by a reviewer/approver through `PUT /cases/{id}/exposure`, `/ratings`, `/anchor` (API only, no UI form yet), as are conflict observations and bid scenarios.
 - Section index: PDF outline if present, else the printed contents page (printed page numbers are converted to PDF pages), else a heading scan. Per-period fields (restated PAT) read their column from the table header (FY24, FY 2024, 2023-24, "March 31, 2024"); a part-year column such as "period ended June 30, 2026" is never taken for a fiscal year. Statements without ruling lines (as in the Tonbo RHP) are read from text rows. If a header is missing or ambiguous the parsers abstain rather than guess; set `col:` to force a column.
-- The field catalogue is still 9 starter fields. Only 9 of them have gold labels, and `public_shareholding_post_issue` has none that can be checked: the gold value 48,939,500 does not appear in the RHP, so it is marked provisional and excluded from the score.
+- The field catalogue now has 208 fields (9 original + 13 issue/capital-structure fields + 62 financial line items x 3 fiscal years, read from the RHP summary financials). On the real Tonbo RHP, 199 of the new/extended labelled fields match; those labels were transcribed by the AI assistant from the RHP and are marked `reviewed: false`, so they are reported separately from the human-labelled headline score until a person reviews them. Cells the RHP prints as `-` (nil) stay MISSING rather than becoming 0. Only the summary-financials statements are covered; segment, ratio and notes-level figures are not. `public_shareholding_post_issue` still has no checkable gold value (48,939,500 does not appear in the RHP).
 - Units: money is INR million and share counts are converted to millions before ratios (EPS, P/E), because the RHP prints PAT in INR mn and shares as a raw count.
-- Auth is a header stub (`X-User`, `X-Role`); the audit log records the role used, but nothing verifies who the caller is. Cases are saved as JSON under `data/cases/<id>/state.json` after every change and reloaded on start (no database, not encrypted). **Do not use for real data until SSO and proper storage are added.**
-- Excel formulas are verified with a pure-Python evaluator (`pip install -e ".[xlcheck]"`; those tests skip otherwise) against the calc engine, including missing-input, zero and negative-denominator flags. They have not been opened in real Excel. OCR engines are optional and untested.
+- Auth is a prototype: server-side users file, password login, in-memory sessions (see *Authentication* below); no SSO/MFA. Cases are saved as JSON under `data/cases/<id>/state.json` after every change and reloaded on start (no database, not encrypted). **Do not use for real data until SSO and proper storage are added.**
+- Excel formulas are verified with a pure-Python evaluator (`pip install -e ".[xlcheck]"`; those tests skip otherwise) against the calc engine, including missing-input, zero and negative-denominator flags. They have not been opened in real Excel. OCR for scanned pages is described in the OCR section; it was exercised on synthetic image-only PDFs and a rasterised copy of the price-band advertisement, not on a real scanned Investment Policy (none was supplied).
 - The LLM paths have only been tested with fakes, never against the live API.
 
 ## Requirements
@@ -41,7 +41,7 @@ cd ipo_copilot
 python -m venv .venv
 .venv\Scripts\activate            # Windows   (macOS/Linux: source .venv/bin/activate)
 pip install -e ".[dev]"           # app + pytest
-# optional OCR for scanned pages:  pip install -e ".[ocr]"   (PaddleOCR, falls back to Tesseract; Tesseract also needs its system binary)
+# optional OCR for scanned pages:  pip install -e ".[ocr]"   (RapidOCR on onnxruntime; runs locally, no system binary)
 
 cd frontend
 npm install
@@ -72,7 +72,7 @@ Production-style UI: `npm run build` then serve `frontend/dist`.
 5. **Exceptions**: open high/critical items block approval. Unverified citations must be acknowledged by a second user.
 6. **Generate** then **Approve** (approver role). Versions, diff and audit are in the "Versions and audit" panel.
 
-Switch role and user from the header selectors. Roles: analyst, reviewer, approver. Confidential fields are masked by role, and so are results derived from the confidential exposure summary (utilisation, headroom, limits). When a case holds confidential data, generated files can only be downloaded by a role cleared for it (approver). Create a case with `approvals_required=2` (up to 5) to require that many different approvers before a version is approved; any change after a partial sign-off resets the sign-offs.
+In the default secure mode you sign in and the role comes from the server's users file; the role/user selectors exist only in explicit `dev-insecure` mode. Roles: analyst, reviewer, approver. Confidential fields are masked by role, and so are results derived from the confidential exposure summary (utilisation, headroom, limits). When a case holds confidential data, generated files can only be downloaded by a role cleared for it (approver). Create a case with `approvals_required=2` (up to 5) to require that many different approvers before a version is approved; any change after a partial sign-off resets the sign-offs.
 
 ### Optional: LLM features
 
@@ -102,7 +102,7 @@ Rules that hold regardless of settings:
 python -m pytest -q
 ```
 
-67 tests cover calc, policy, ingest, extraction, validation, review/audit, API, benchmark and the LLM wiring (with fakes). If pytest fails loading unrelated plugins in a crowded global environment, use `python -m pytest -q -p no:cacheprovider --disable-plugin-autoload`.
+165 tests cover calc, policy, ingest, extraction, validation, review/audit, API, benchmark and the LLM wiring (with fakes). If pytest fails loading unrelated plugins in a crowded global environment, use `python -m pytest -q -p no:cacheprovider --disable-plugin-autoload`.
 
 ## Benchmark
 
@@ -148,8 +148,36 @@ ipo_copilot/
   tests/        pytest suite
 ```
 
+## OCR for scanned pages
+
+A page with (almost) no text layer that contains an image, or that renders as non-blank, is read with a local OCR engine (RapidOCR, `pip install -e ".[ocr]"`). Page images never leave the machine, so the confidential policy extract can be OCRed too.
+
+- Page numbers are the PDF's own (1-based), so citations and page images line up. `ParsedPage.method` is `text`, `ocr` or `blank` (a page whose pixels are verified empty); OCR pages carry the mean line confidence.
+- OCR text is emitted one cell per line, like a text layer, so the text-row and pattern extractors work on it; consecutive multi-column rows are also returned as `tables`. Digit-only tokens get the usual `O`->`0`, `l`->`1` repair. Cited numbers are still checked against the OCR text.
+- Failure is explicit, never an empty page: `OCRUnavailableError` (no engine installed), `OCRFailedError` (engine error, or no text on a page that is not blank), `LowOCRConfidenceError` (mean confidence below `IPO_OCR_MIN_CONFIDENCE`, default 0.60). They name the file and page; the API returns 422 and extraction jobs fail with that message. In the whole-document RHP scan, unreadable pages are recorded in `Case.ocr_notes` and only abort extraction if a page needed for a field is unreadable.
+- Limits: small print is recovered less reliably than a text layer (the price-band simulation recovered 82% of 4+ character numbers at 200 dpi), and OCR can drop spaces between words, so patterns that need them may miss. Reviewers should check OCR-sourced values against the page image. OCR is slow on CPU (about a minute per dense page).
+
+## Field coverage
+
+`config/field_coverage.yaml` maps the problem statement's mandatory-field categories (issuer, issue, financial, valuation, market, risk, objects of the offer, anchor) to catalogue fields, or to a documented gap with the reason. `python -m app.benchmark.coverage <spec.yaml> --out <dir>` runs the pipeline on a document set and reports, per field, its source document types, the cited document and page, and its status (extracted, MISSING, NOT_APPLICABLE, conflict, low confidence). MISSING and NOT_APPLICABLE are kept separate. A catalogue field may name `sources:` per document type (Prospectus, Basis for Offer Price, Basis of Allotment, Post-Offer Report, Price Band advertisement, Anchor notice) and the extractor reads every registered document of those types, flagging disagreements as conflicts. See `ipo_copilot/benchmark/tonbo_multidoc/coverage_report.md` for the Tonbo run.
+
 ## Security notes
 
 - Treat everything in `data/` as confidential. It is not encrypted.
 - Keep API keys in the environment, not in files in this directory.
-- Run behind real authentication before any non-local use. The `X-User`/`X-Role` headers can be set by any caller.
+- Run behind SSO / a real identity provider before any non-local use (see *Authentication* for what the prototype does and does not cover).
+
+## Authentication
+
+- **Secure mode (default, fails closed).** Users sign in with `POST /auth/login` and send `Authorization: Bearer <token>`. The role comes from the server-side user record; `X-User`/`X-Role` headers are ignored. With no users file, login returns 503 and every protected endpoint returns 401. Any unrecognised `IPO_AUTH_MODE` value is treated as secure.
+- **Users file** `config/users.yaml` (path via `IPO_USERS_FILE`; git-ignored, never commit it): `users: [{username: alice, role: reviewer, password_hash: "pbkdf2_sha256$..."}]`, roles `analyst|reviewer|approver`. Create a hash with `python -m app.auth hash` (min. 12 characters). See `config/users.example.yaml`.
+- **Dev mode.** `IPO_AUTH_MODE=dev-insecure` re-enables self-asserted `X-User`/`X-Role` headers for local demos. It prints a startup warning, adds an `X-Auth-Mode` response header and shows a DEV-INSECURE badge in the UI. Anyone who can reach the server can claim approver; never use it with real data.
+- **Limits of this prototype.** Static users file, PBKDF2 hashes, in-memory sessions (8 h, lost on restart), per-username login throttling (5 failures / 5 min). No SSO, MFA, password reset or per-case access control; every signed-in user can see all cases their role is cleared for.
+- **Case ids** must match `[A-Za-z0-9][A-Za-z0-9_-]{0,63}`; anything else is rejected, resolved paths must stay inside `data/cases/`, and creating a case whose id already exists returns 409 and never overwrites it.
+- **Conflict observations**: only reviewers/approvers may set them (analysts get 403, including for clearing). Every update is audit-logged. Updating observations keeps existing resolutions when the conflicting values are unchanged; if the values change, the conflict is reopened and the earlier resolution is kept in its `history`.
+
+## Extraction progress and cancellation
+`POST /cases/{id}/extract/start` runs extraction as a background job; `GET /cases/{id}/extract/status` returns real counters (stage, pages or fields done of total, percent, elapsed); `POST /cases/{id}/extract/cancel` stops it. A cancelled or failed run changes nothing on the case. The UI polls this and shows a progress bar, a Stop button and success / failure / cancelled messages. The older synchronous `POST /cases/{id}/extract` still works.
+
+## IC note labels
+`[FACT]` extracted, `[CALC]` system calculation, `[AI]` AI narrative, `[PENDING REVIEWER]` a placeholder a human must fill (never labelled AI). Low-confidence values are marked UNVERIFIED and kept out of the AI narrative unless a reviewer accepts or corrects them.

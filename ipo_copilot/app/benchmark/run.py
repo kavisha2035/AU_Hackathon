@@ -50,7 +50,7 @@ def unlocked(cfg: dict) -> dict:
     """Copy of the rules with the version lock satisfied, to test the logic (not this policy's content)."""
     c = yaml.safe_load(yaml.safe_dump(cfg)); c["policy_checksum"] = "sha256:benchmark"
     for r in c["rules"]:
-        r["verified"] = True
+        r["verified"] = True; r["clause"] = r["clause"] if r["clause"] != "TBD" else "SYNTHETIC-BENCHMARK"
     return c
 
 

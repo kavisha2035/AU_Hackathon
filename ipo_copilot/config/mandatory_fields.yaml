@@ -12,6 +12,10 @@ fields:
     rhp_section: ["Terms of the Offer", "The Offer", "Basic Terms of the Offer"]
     aliases: ["price band upper", "cap price", "upper end of the price band"]
     patterns: ['higher end of (?:the )?Price Band is\s*₹\s*(\[●\]|[\d,]+(?:\.\d+)?)']
+    sources:
+      price_band_ad: ['Cap Price of {cur}{num} per Equity Share', 'Price Band of {cur}[\d,.]+ to {cur}{num}']
+      prospectus: ['Cap Price The higher end of the Price Band, i\.e\. {cur}{num}', 'Price Band of {cur}[\d,.]+ to {cur}{num}']
+      basis_for_offer_price: ['Price Band of {cur}[\d,.]+ to {cur}{num}']
   - name: price_band_lower
     group: issue
     critical: true
@@ -20,6 +24,10 @@ fields:
     rhp_section: ["Terms of the Offer", "The Offer", "Basic Terms of the Offer"]
     aliases: ["price band lower", "floor price", "lower end of the price band"]
     patterns: ['lower end of (?:the )?Price Band is\s*₹\s*(\[●\]|[\d,]+(?:\.\d+)?)']
+    sources:
+      price_band_ad: ['Floor Price of {cur}{num} per Equity Share', 'Price Band of {cur}{num} to {cur}']
+      prospectus: ['Floor Price The lower end of the Price Band, being {cur}{num}', 'Price Band of {cur}{num} to {cur}']
+      basis_for_offer_price: ['Price Band of {cur}{num} to {cur}']
   - name: fresh_issue_size
     group: issue
     critical: true
@@ -49,3 +57,295 @@ fields:
     rhp_section: "Capital Structure"
     aliases: ["pledge", "encumbrance"]
     patterns: ['(none of the Equity Shares held by (?:our )?Promoters? are pledged or (?:are )?otherwise encumbered\.?)']
+
+# ---- scalar issue / capital-structure fields (verified regex patterns; a [●] capture is reported as not disclosed)
+  - {name: company_name, group: issue, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['company name'], patterns: ['100% Book Built Offer\s+([A-Z][A-Z &\.]+? (?:LIMITED|LTD\.?))']}
+  - {name: rhp_date, group: issue, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['dated'], patterns: ['RED HERRING PROSPECTUS\s*Dated ([A-Z][a-z]+ \d{1,2}, \d{4})']}
+  - {name: issue_type, group: issue, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['book built offer'], patterns: ['(100% Book Built Offer)']}
+  - {name: cin, group: issue, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['corporate identity number'], patterns: ['CORPORATE IDENTITY NUMBER:\s*([A-Z]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6})']}
+  - {name: registered_office, group: issue, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['registered office'], patterns: ['Registered Office:\s*(.+?)\s+Corporate Office']}
+  - {name: face_value_per_share, group: issue, critical: false, type: number, unit: INR, rhp_section: "Cover and front matter", aliases: ['face value'], patterns: ['The face value of the Equity Shares is ₹\s*(\d+(?:\.\d+)?)']}
+  - {name: offer_for_sale_shares, group: issue, critical: false, type: number, unit: shares, rhp_section: "Capital Structure", aliases: ['offer for sale'], patterns: ['Offer for Sale of ([\d,]+) Equity Shares']}
+  - {name: employee_reservation_shares, group: issue, critical: false, type: number, unit: shares, rhp_section: "Capital Structure", aliases: ['employee reservation portion'], patterns: ['Employee Reservation Portion of up to ([\d,]+) Equity Shares']}
+  - {name: authorised_equity_shares, group: issue, critical: false, type: number, unit: shares, rhp_section: "Capital Structure", aliases: ['authorised share capital'], patterns: ['AUTHORISED SHARE CAPITAL\(1\)\s*1\.\s*([\d,]+) Equity Shares']}
+  - {name: pre_offer_shares, group: issue, critical: false, type: number, unit: shares, rhp_section: "Capital Structure", aliases: ['paid-up share capital before the offer'], patterns: ['SHARE CAPITAL BEFORE THE OFFER\s*1\.\s*([\d,]+) Equity Shares']}
+  - {name: securities_premium_before_offer, group: financial, critical: false, type: number, unit: INR, rhp_section: "Capital Structure", aliases: ['securities premium account'], patterns: ['SECURITIES PREMIUM ACCOUNT\s*1\.\s*Before the Offer\s*([\d,]+\.\d+)']}
+  - {name: promoters_shares_pre_offer, group: issue, critical: false, type: number, unit: shares, rhp_section: "Capital Structure", aliases: ['promoters hold in aggregate'], patterns: ['Promoters hold in aggregate ([\d,]+) Equity Shares which constitutes']}
+  - {name: promoters_percent_pre_offer, group: issue, critical: false, type: number, unit: percent, rhp_section: "Capital Structure", aliases: ['promoters hold in aggregate'], patterns: ['Promoters hold in aggregate [\d,]+ Equity Shares which constitutes ([\d.]+)%']}
+
+# ---- facts that only the post-pricing documents carry (Prospectus, Basis for Offer Price, Basis of Allotment, Post-Offer Report,
+# Price Band advertisement, Anchor notice). No rhp_section: these are read by app/extract/multidoc.py from each registered document
+# of a listed type. `sources: {doc_type: [regex]}`, group 1 = value; macros {num} {cur} {date} {wd} are defined in multidoc.py.
+# Several documents stating the same fact must agree; if they differ the field becomes a CONFLICT for a reviewer (never first-wins).
+  - name: offer_price
+    group: issue
+    critical: false
+    type: number
+    unit: INR
+    aliases: ["offer price"]
+    sources:
+      prospectus: ['The Offer Price of {cur}{num} has been determined', 'Cut-Off Price Offer Price, being {cur}{num}']
+      post_offer_report: ['Offer Price \(Rs\.?\)\s*{num}']
+  - name: anchor_price
+    group: issue
+    critical: false
+    type: number
+    unit: INR
+    aliases: ["anchor investor allocation price"]
+    sources:
+      anchor_letter: ['subscribed today at {cur}{num}']
+      prospectus: ['Anchor Investor Allocation Price The final price, being {cur}{num}']
+      basis_of_allotment: ['Anchor Investor Of{1,2}\s?er Price of {cur}{num}']
+  - name: anchor_shares
+    group: issue
+    critical: false
+    type: number
+    unit: shares
+    aliases: ["shares allocated to anchor investors"]
+    sources:
+      anchor_letter: ['portion in the Public\s+Issue of [^,]+, {num} equity shares have been subscribed']
+      prospectus: ['Anchor Investor Portion 60% of the QIB Portion,? consisting of {num}']
+      basis_of_allotment: ['allocated {num} Equity Shares to [\d,]+ Anchor Investors']
+  - name: anchor_investors
+    group: issue
+    critical: false
+    type: number
+    unit: count
+    aliases: ["number of anchor investors"]
+    sources:
+      basis_of_allotment: ['allocated [\d,]+ Equity Shares to {num} Anchor Investors']
+  - name: bid_open_date
+    group: issue
+    critical: false
+    type: date
+    aliases: ["bid/offer opens on"]
+    sources:
+      price_band_ad: ['Bid/\s*Offer Opens On\s*(?:\(\d\)\s*)?{wd}{date}']
+      prospectus: ['Bid/\s*Offer opened on\s*(?:\(\d\)\s*)?{wd}{date}']
+  - name: bid_close_date
+    group: issue
+    critical: false
+    type: date
+    aliases: ["bid/offer closes on"]
+    sources:
+      price_band_ad: ['Bid/\s*Offer Closes On\s*(?:\(\d\)\s*)?{wd}{date}']
+      prospectus: ['Bid/\s*Offer closed on\s*(?:\(\d\)\s*)?{wd}{date}']
+  - name: listing_date
+    group: issue
+    critical: false
+    type: date
+    aliases: ["listing date"]
+    sources:
+      basis_of_allotment: ['trading (?:of the Equity Shares )?will commence on {wd}{date}']
+      post_offer_report: ['Listing Date\s*{date}']
+  - name: offer_size_inr_mn
+    group: issue
+    critical: false
+    type: number
+    unit: INR_mn
+    aliases: ["offer size"]
+    # the pattern itself states the unit (Mn / million); no unit conversion is applied to these fields
+    sources:
+      prospectus: ['Offer for Sale of [\d,]+#? Equity Shares of face value of {cur}[\d.]+ each aggregating to {cur}{num}\s*million']
+      post_offer_report: ['Offer Size \(Rs\.? Mn\)\s*{num}']
+  - name: subscription_times
+    group: issue
+    critical: false
+    type: number
+    unit: times
+    aliases: ["subscription level"]
+    sources:
+      post_offer_report: ['Subscription Level \(Number of times\)\s*{num}']
+  - name: qib_holding_on_allotment_pct
+    group: issue
+    critical: false
+    type: number
+    unit: percent
+    aliases: ["qib holding on allotment"]
+    sources:
+      post_offer_report: ['On Allotment in the offer \(\d\)\s*{num}\s*%']
+
+# ======================================================================================================================
+# Coverage extension: issuer, issue, valuation, market, risk, objects-of-offer and anchor fields from the problem statement
+# categories. Every entry below was checked against the text of the offer documents before it was added; `patterns` read the RHP,
+# `sources` read the other offer documents (see app/extract/multidoc.py). A fact an RHP prints as [●] stays MISSING there.
+# ----------------------------------------------------------------------------------------------------------------------
+  # -- issuer details
+  - {name: date_of_incorporation, group: issuer, critical: false, type: date, rhp_section: "Cover and front matter", aliases: ['certificate of incorporation'],
+     patterns: ['originally incorporated as .{0,250}?certificate of incorporation dated {date}'],
+     sources: {prospectus: ['originally incorporated as .{0,250}?certificate of incorporation dated {date}']}}
+  - {name: corporate_office, group: issuer, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['corporate office'],
+     patterns: ['Corporate Office:\s*(.+?)\s+Contact Person'], sources: {prospectus: ['Corporate Office:\s*(.+?)\s+Contact Person']}}
+  - {name: compliance_officer, group: issuer, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['compliance officer'],
+     patterns: ['Contact Person:\s*([A-Z][\w .''’-]+?),\s*Company Secretary and Compliance Officer'], sources: {prospectus: ['Contact Person:\s*([A-Z][\w .''’-]+?),\s*Company Secretary and Compliance Officer']}}
+  - {name: issuer_email, group: issuer, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['e-mail'],
+     patterns: ['E-mail:\s*([\w.+-]+@[\w-]+(?:\.[\w-]+)+)\s*;'], sources: {prospectus: ['E-mail:\s*([\w.+-]+@[\w-]+(?:\.[\w-]+)+)\s*;']}}
+  - {name: issuer_website, group: issuer, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['website'],
+     patterns: ['Website:\s*(www\.[\w.-]+?)\s*;'], sources: {prospectus: ['Website:\s*(www\.[\w.-]+?)\s*;']}}
+  - {name: promoters_names, group: issuer, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['our promoters'],
+     patterns: ['OUR PROMOTERS:\s*(.+?)\s+(?:INITIAL PUBLIC OFFER|DETAILS OF)'], sources: {prospectus: ['OUR PROMOTERS:\s*(.+?)\s+(?:INITIAL PUBLIC OFFER|DETAILS OF)']}}
+  - {name: statutory_auditor, group: issuer, critical: false, type: text, rhp_section: "Definitions and Abbreviations", aliases: ['statutory auditor'],
+     patterns: ['statutory auditors of our Company, namely,\s*(.+?),\s*Chartered Accountants'], sources: {prospectus: ['statutory auditors of our Company, namely,\s*(.+?),\s*Chartered Accountants']}}
+  - {name: registrar_to_offer, group: issuer, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['registrar to the offer'],
+     patterns: ['REGISTRAR TO THE OFFER NAME OF THE REGISTRAR CONTACT PERSON TELEPHONE AND E-MAIL\s*([A-Z][\w .&-]+?(?:Limited|Ltd\.?))\s'],
+     sources: {prospectus: ['REGISTRAR TO THE OFFER NAME OF THE REGISTRAR CONTACT PERSON TELEPHONE AND E-MAIL\s*([A-Z][\w .&-]+?(?:Limited|Ltd\.?))\s']}}
+  # -- issue details
+  - {name: eligibility_regulation, group: issue, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['eligibility'],
+     patterns: ['made pursuant to (Regulation [\d()A-Za-z]+) of the Securities and Exchange Board of India \(Issue of Capital'],
+     sources: {prospectus: ['made pursuant to (Regulation [\d()A-Za-z]+) of the Securities and Exchange Board of India \(Issue of Capital']}}
+  - {name: bid_lot_size, group: issue, critical: false, type: number, unit: shares, rhp_section: "Definitions and Abbreviations", aliases: ['bid lot'],
+     patterns: ['Bid Lot\s*(\[●\]|[\d,]+) Equity Shares'],
+     sources: {prospectus: ['Bid Lot\s*{num} Equity Shares'], price_band_ad: ['MINIMUM OF {num} EQUITY SHARES OF FACE VALUE']}}
+  - {name: employee_discount_per_share, group: issue, critical: false, type: number, unit: INR, first_pages: 120, aliases: ['employee discount'],
+     sources: {prospectus: ['A discount of {cur}{num} per Equity Share (?:was|is) offered to Eligible Employees Bidding in the Employee Reservation Portion']}}
+  - {name: premium_per_share, group: issue, critical: false, type: number, unit: INR, aliases: ['premium per equity share'],
+     sources: {prospectus: ['INCLUDING A PREMIUM OF {cur}{num} PER EQUITY SHARE']}}
+  - {name: net_offer_shares, group: issue, critical: false, type: number, unit: shares, aliases: ['net offer'],
+     sources: {prospectus: ['Net Offer\s*{num} Equity Shares of face value']}}
+  - {name: qib_portion_shares, group: issue, critical: false, type: number, unit: shares, aliases: ['qib portion'],
+     sources: {prospectus: ['A\) QIB Portion\S*\s*{num} Equity Shares']}}
+  - {name: nii_portion_shares, group: issue, critical: false, type: number, unit: shares, aliases: ['non-institutional portion'],
+     sources: {prospectus: ['B\) Non-Institutional Portion\s*\S*\s*{num} Equity Shares']}}
+  - {name: retail_portion_shares, group: issue, critical: false, type: number, unit: shares, aliases: ['retail portion'],
+     sources: {prospectus: ['C\) Retail Portion\S*\s*{num} Equity Shares']}}
+  # -- market information (stated in the offer documents; exchange snapshots are a separate document type, see coverage report)
+  - {name: listing_exchanges, group: market, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['stock exchanges'],
+     patterns: ['proposed to be listed on the Stock Exchanges, being (.{10,160}?) \(.{1,3}NSE'],
+     sources: {prospectus: ['proposed to be listed on the Stock Exchanges, being (.{10,160}?) \(.{1,3}NSE']}}
+  - {name: designated_stock_exchange, group: market, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['designated stock exchange'],
+     patterns: ['\b(NSE|BSE) (?:is|shall be) the Designated Stock Exchange'], sources: {prospectus: ['\b(NSE|BSE) (?:is|shall be) the Designated Stock Exchange'], basis_of_allotment: ['Designated Stock Exchange, being (NSE|BSE)']}}
+  # -- valuation (offer price multiples are placeholders in an RHP and printed once the price band is announced)
+  - {name: pe_basic_at_floor, group: valuation, critical: false, type: number, unit: times, rhp_section: "Basis for Offer Price", aliases: ['p/e at the floor price'],
+     patterns: ['Based on basic EPS for Fiscal \d{4}\s*(\[●\]|[\d.]+)'],
+     sources: {price_band_ad: ['Based on basic EPS for Fiscal \d{4}\s*{num}'], basis_for_offer_price: ['Based on basic EPS for Fiscal \d{4}\s*{num}'], prospectus: ['Based on basic EPS for Fiscal \d{4}\s*{num}']}}
+  - {name: pe_basic_at_cap, group: valuation, critical: false, type: number, unit: times, aliases: ['p/e at the cap price'],
+     sources: {price_band_ad: ['Based on basic EPS for Fiscal \d{4}\s*[\d.]+\s+{num}'], basis_for_offer_price: ['Based on basic EPS for Fiscal \d{4}\s*[\d.]+\s+{num}'], prospectus: ['Based on basic EPS for Fiscal \d{4}\s*[\d.]+\s+{num}']}}
+  - {name: pe_diluted_at_floor, group: valuation, critical: false, type: number, unit: times, aliases: ['p/e at the floor price'],
+     sources: {price_band_ad: ['Based on diluted EPS for Fiscal \d{4}\s*{num}'], basis_for_offer_price: ['Based on diluted EPS for Fiscal \d{4}\s*{num}'], prospectus: ['Based on diluted EPS for Fiscal \d{4}\s*{num}']}}
+  - {name: pe_diluted_at_cap, group: valuation, critical: false, type: number, unit: times, aliases: ['p/e at the cap price'],
+     sources: {price_band_ad: ['Based on diluted EPS for Fiscal \d{4}\s*[\d.]+\s+{num}'], basis_for_offer_price: ['Based on diluted EPS for Fiscal \d{4}\s*[\d.]+\s+{num}'], prospectus: ['Based on diluted EPS for Fiscal \d{4}\s*[\d.]+\s+{num}']}}
+  - {name: industry_pe_highest, group: valuation, critical: false, type: number, unit: times, aliases: ['industry p/e highest'],
+     sources: {basis_for_offer_price: ['Particulars P/E Ratio#? Highest\s*{num}'], prospectus: ['Particulars P/E Ratio#? Highest\s*{num}']}}
+  - {name: industry_pe_lowest, group: valuation, critical: false, type: number, unit: times, aliases: ['industry p/e lowest'],
+     sources: {basis_for_offer_price: ['Particulars P/E Ratio#? Highest\s*[\d.]+\s*Lowest\s*{num}'], prospectus: ['Particulars P/E Ratio#? Highest\s*[\d.]+\s*Lowest\s*{num}']}}
+  - {name: industry_pe_average, group: valuation, critical: false, type: number, unit: times, aliases: ['industry p/e average'],
+     sources: {basis_for_offer_price: ['Particulars P/E Ratio#? Highest\s*[\d.]+\s*Lowest\s*[\d.]+\s*Average\s*{num}'], prospectus: ['Particulars P/E Ratio#? Highest\s*[\d.]+\s*Lowest\s*[\d.]+\s*Average\s*{num}'],
+               price_band_ad: ['AVERAGE INDUSTRY PEER GROUP P/E RATIO OF {num} TIMES']}}
+  - {name: weighted_average_ronw_pct, group: valuation, critical: false, type: number, unit: percent, aliases: ['weighted average return on net worth'],
+     sources: {price_band_ad: ['WEIGHTED AVERAGE RETURN ON NET WORTH FOR LAST THREE FISCAL YEARS IS {num}\s*%'], basis_for_offer_price: ['RoNW \(%\)#?\s*Weight#?.{0,140}?Weighted Average\s*{num}']}}
+  - {name: post_offer_mcap_at_floor_inr_mn, group: valuation, critical: false, type: number, unit: INR_mn, aliases: ['post-offer market capitalization'],
+     sources: {price_band_ad: ['Post-Offer market capitalization of the Company [\d,]+ {num} [\d,]+ [\d,.]+']}}
+  - {name: post_offer_mcap_at_cap_inr_mn, group: valuation, critical: false, type: number, unit: INR_mn, aliases: ['post-offer market capitalization'],
+     sources: {price_band_ad: ['Post-Offer market capitalization of the Company [\d,]+ [\d,.]+ [\d,]+ {num}']}}
+  # -- risk factors (summary litigation table, contingent liabilities; promoter_pledge is above)
+  - {name: litigation_criminal_against_company, group: risk, critical: false, type: number, unit: count, nil_is_zero: true, aliases: ['criminal proceedings'], rhp_section: "Risk Factors", patterns: ['Against our Company\s+(Nil|\d+)\s+(?:Nil|\d+)\s+(?:Nil|\d+)\s+\S+\s+\S+\s+'],
+     sources: {prospectus: ['Against our Company\s+(Nil|\d+)\s+(?:Nil|\d+)\s+(?:Nil|\d+)\s+\S+\s+\S+\s+']}}
+  - {name: litigation_tax_against_company, group: risk, critical: false, type: number, unit: count, nil_is_zero: true, aliases: ['tax proceedings'], rhp_section: "Risk Factors", patterns: ['Against our Company\s+(?:Nil|\d+)\s+(Nil|\d+)\s+(?:Nil|\d+)\s+\S+\s+\S+\s+'],
+     sources: {prospectus: ['Against our Company\s+(?:Nil|\d+)\s+(Nil|\d+)\s+(?:Nil|\d+)\s+\S+\s+\S+\s+']}}
+  - {name: litigation_regulatory_against_company, group: risk, critical: false, type: number, unit: count, nil_is_zero: true, aliases: ['statutory or regulatory actions'], rhp_section: "Risk Factors", patterns: ['Against our Company\s+(?:Nil|\d+)\s+(?:Nil|\d+)\s+(Nil|\d+)\s+\S+\s+\S+\s+'],
+     sources: {prospectus: ['Against our Company\s+(?:Nil|\d+)\s+(?:Nil|\d+)\s+(Nil|\d+)\s+\S+\s+\S+\s+']}}
+  - {name: litigation_amount_against_company_inr_mn, group: risk, critical: false, type: number, unit: INR_mn, nil_is_zero: true, aliases: ['aggregate amount involved'], rhp_section: "Risk Factors", patterns: ['Against our Company\s+(?:Nil|\d+)\s+(?:Nil|\d+)\s+(?:Nil|\d+)\s+\S+\s+\S+\s+{num}'],
+     sources: {prospectus: ['Against our Company\s+(?:Nil|\d+)\s+(?:Nil|\d+)\s+(?:Nil|\d+)\s+\S+\s+\S+\s+{num}']}}
+  - {name: contingent_liabilities_total_inr_mn, group: risk, critical: false, type: number, unit: INR_mn, rhp_section: "Summary of Contingent Liabilities", aliases: ['contingent liabilities'],
+     patterns: ['Particulars Amount as on [A-Za-z]+ \d{1,2}, \d{4}.{0,300}?Total\s*{num}\s*Notes'],
+     sources: {prospectus: ['Particulars Amount as on [A-Za-z]+ \d{1,2}, \d{4}.{0,300}?Total\s*{num}\s*Notes']}}
+  # -- objects of the offer
+  - {name: offer_expenses_inr_mn, group: objects, critical: false, type: number, unit: INR_mn, rhp_section: "Objects of the Offer", aliases: ['offer expenses'],
+     patterns: ['Offer expenses are estimated to be approximately {cur}(\[●\]|[\d,]+(?:\.\d+)?)'], sources: {prospectus: ['Offer expenses are estimated to be approximately {cur}{num}\s*million']}}
+  - {name: proceeds_to_company_inr_mn, group: objects, critical: false, type: number, unit: INR_mn, rhp_section: "Objects of the Offer", aliases: ['proceeds to the company'],
+     na_patterns: ['Our Company will not receive any proceeds from the Offer', 'will not directly receive any proceeds from the Offer']}
+  # -- anchor allocation
+  - {name: anchor_applications, group: anchor, critical: false, type: number, unit: count, aliases: ['anchor applications'],
+     sources: {basis_of_allotment: ['\(through {num} Applications\)']}}
+  - {name: anchor_bidding_date, group: anchor, critical: false, type: date, aliases: ['anchor investor bidding date'],
+     sources: {price_band_ad: ['Anchor Investor Bidding Date\s*{wd}{date}'], prospectus: ['Anchor Investor Bidding Date\s*{wd}{date}']}}
+  # anchor allocation by investor category: the first five column labels of the Basis of Allotment table, used literally. The table's text layer
+  # drops an empty trailing cell (9 values under 10 headings), so the later columns are NOT read by position; the total is the last cell of the row.
+  - {name: anchor_alloc_fis_banks_shares, group: anchor, critical: false, type: number, unit: shares, nil_is_zero: true, aliases: ['anchor allocation FIS/BANKS'],
+     sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+([-\d,]+)']}}
+  - {name: anchor_alloc_mf_shares, group: anchor, critical: false, type: number, unit: shares, nil_is_zero: true, aliases: ['anchor allocation MFS'],
+     sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+[-\d,]+\s+([-\d,]+)']}}
+  - {name: anchor_alloc_ic_shares, group: anchor, critical: false, type: number, unit: shares, nil_is_zero: true, aliases: ['anchor allocation ICS'],
+     sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+[-\d,]+\s+[-\d,]+\s+([-\d,]+)']}}
+  - {name: anchor_alloc_nbfc_shares, group: anchor, critical: false, type: number, unit: shares, nil_is_zero: true, aliases: ['anchor allocation NBFCS'],
+     sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+[-\d,]+\s+[-\d,]+\s+[-\d,]+\s+([-\d,]+)']}}
+  - {name: anchor_alloc_aif_shares, group: anchor, critical: false, type: number, unit: shares, nil_is_zero: true, aliases: ['anchor allocation AIF'],
+     sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+[-\d,]+\s+[-\d,]+\s+[-\d,]+\s+[-\d,]+\s+([-\d,]+)']}}
+  - {name: anchor_alloc_row_total_shares, group: anchor, critical: false, type: number, unit: shares, aliases: ['anchor allocation total'],
+     sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+(?:[-\d,]+\s+)*?([\d,]+)\s+The Board of Directors']}}
+  - {name: anchor_lockin_terms, group: anchor, critical: false, type: text, rhp_section: "Capital Structure", aliases: ['anchor investor lock-in'],
+     patterns: ['(50% of the Equity Shares Allotted to Anchor Investors under the Anchor Investor Portion shall be locked-in .{0,220}?from the date of Allotment)'],
+     sources: {prospectus: ['(50% of the Equity Shares Allotted to Anchor Investors under the Anchor Investor Portion shall be locked-in .{0,220}?from the date of Allotment)']}}
+
+
+# ---- per-period series: expanded by load_fields to <name>_fy24 / _fy25 / _fy26 (one field per period).
+# Aliases starting with '$' must match the END of the row label (the text parser glues section headings onto the first row).
+# Every one is a deterministic text-row read of the RHP summary financials; nothing here carries a value. Nil cells ('-') stay MISSING.
+series:
+  - {name: revenue_from_operations, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$revenue from operations"]}
+  - {name: other_income, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$other income"]}
+  - {name: total_income, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$total income"]}
+  - {name: cost_of_materials_consumed, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$cost of materials consumed"]}
+  - {name: changes_in_inventories_of_finished_goods, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["changes in inventories of finished goods"]}
+  - {name: employee_benefits_expense, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$employee benefits expenses"]}
+  - {name: finance_costs, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$finance costs"]}
+  - {name: depreciation_and_amortisation, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$depreciation and amortisation expenses"]}
+  - {name: other_expenses, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$other expenses"]}
+  - {name: total_expenses, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$total expenses"]}
+  - {name: profit_before_exceptional_items_and_tax, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["before exceptional and extraordinary items and tax"]}
+  - {name: exceptional_items, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$exceptional items"]}
+  - {name: restated_profit_before_tax, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$restated profit before tax"]}
+  - {name: current_tax, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$current tax"]}
+  - {name: mat_credit, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$mat credit"]}
+  - {name: deferred_tax, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$deferred tax"]}
+  - {name: total_other_comprehensive_income, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$total other comprehensive income"]}
+  - {name: total_comprehensive_income, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["total comprehensive income for the period"]}
+  - {name: property_plant_and_equipment, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$property, plant and equipment"]}
+  - {name: right_of_use_assets, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$right of use assets"]}
+  - {name: intangible_assets, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$intangible assets"]}
+  - {name: capital_work_in_progress, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$capital work-in-progress"]}
+  - {name: other_non_current_assets, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$other non-current assets"]}
+  - {name: total_non_current_assets, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$total non-current assets"]}
+  - {name: inventories, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$inventories"]}
+  - {name: trade_receivables, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$trade receivables"]}
+  - {name: cash_and_bank_balances, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$cash and bank balances"]}
+  - {name: other_bank_balances, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$other bank balances"]}
+  - {name: loans_current, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$-loans"]}
+  - {name: other_current_assets, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$other current assets"]}
+  - {name: total_current_assets, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$total current assets"]}
+  - {name: total_assets, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$total assets"]}
+  - {name: equity_share_capital, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$equity share capital"]}
+  - {name: other_equity, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$other equity - attributable to owners of the company"]}
+  - {name: total_equity, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$total equity"]}
+  - {name: long_term_borrowings, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$long term borrowings"]}
+  - {name: long_term_lease_liabilities, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$long term lease liabilities"]}
+  - {name: deferred_tax_liabilities_net, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$deferred tax liabilities (net)"]}
+  - {name: non_current_provisions, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$-provisions"]}
+  - {name: total_non_current_liabilities, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$total non-current liabilities"]}
+  - {name: short_term_borrowings, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$short term borrowings"]}
+  - {name: short_term_lease_liabilities, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$short term lease liabilities"]}
+  - {name: trade_payables_msme, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["total outstanding dues of micro enterprises and small enterprises"]}
+  - {name: trade_payables_others, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["total outstanding dues of creditors other than micro and small enterprises"]}
+  - {name: short_term_provisions, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$short term provisions"]}
+  - {name: other_current_liabilities, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$other current liabilities"]}
+  - {name: total_current_liabilities, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$total current liabilities"]}
+  - {name: total_liabilities, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$total liabilities"]}
+  - {name: total_equity_and_liabilities, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$total equity and liabilities"]}
+  - {name: operating_profit_before_working_capital_changes, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$operating profit before working capital changes"]}
+  - {name: cash_generated_from_operating_activities, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$cash generated from operating activities"]}
+  - {name: income_taxes_paid_net, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$income taxes paid (net)"]}
+  - {name: net_cash_from_operating_activities, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["net cash from operating activities"]}
+  - {name: payments_for_purchase_of_ppe, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["payments for purchase of property, plant and equipment"]}
+  - {name: interest_received, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$interest received"]}
+  - {name: net_cash_from_investing_activities, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["net cash from / (used in) investing activities"]}
+  - {name: net_cash_from_financing_activities, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["net cash from / (used in) financing activities"]}
+  - {name: net_increase_in_cash_and_equivalents, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["net increase/(decrease) in cash & cash equivalents"]}
+  - {name: cash_equivalents_at_beginning, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$cash and cash equivalents at the beginning of the year/period"]}
+  - {name: cash_equivalents_at_end, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["$cash and cash equivalents at the end of the year/period"]}
+  - {name: basic_eps, group: financial, critical: false, type: number, unit: INR, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["basic earnings per share"]}
+  - {name: diluted_eps, group: financial, critical: false, type: number, unit: INR, periods: [FY24, FY25, FY26], rhp_section: ["Summary Financial Information", "Restated Financial Information"], aliases: ["diluted earnings per share"]}
+  # remaining financial metrics: the "Other Financial Information" accounting-ratio table (part-year column is never read as a fiscal year)
+  - {name: ebitda, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Other Financial Information"], aliases: ["ebitda (in"]}
+  - {name: net_worth, group: financial, critical: false, type: number, unit: INR_mn, periods: [FY24, FY25, FY26], rhp_section: ["Other Financial Information"], aliases: ["net worth (in"]}
+  - {name: return_on_net_worth_pct, group: financial, critical: false, type: number, unit: percent, periods: [FY24, FY25, FY26], rhp_section: ["Other Financial Information"], aliases: ["return on net worth (%)"]}
+  - {name: nav_per_equity_share, group: financial, critical: false, type: number, unit: INR, periods: [FY24, FY25, FY26], rhp_section: ["Other Financial Information"], aliases: ["net asset value per equity share"]}

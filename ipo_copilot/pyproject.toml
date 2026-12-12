@@ -8,7 +8,7 @@ dependencies = [
 ]
 [project.optional-dependencies]
 dev = ["pytest", "httpx"]
-ocr = ["paddleocr", "pytesseract"]
+ocr = ["rapidocr-onnxruntime"]
 xlcheck = ["formulas"]       # lets tests evaluate the Excel formulas without Excel/LibreOffice
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -15,6 +15,7 @@ from app.ingest.parse import ParsedPage
 _NUM = re.compile(r"^\(?-?\s*[\d,]+(?:\.\d+)?\s*\)?$")
 _YEAR = re.compile(r"^(19|20)\d{2}$")
 _NIL = {"-", "–", "—"}
+_MARK = re.compile(r"\s*[*#†‡^]+$")        # trailing footnote mark on a cell: "2026*", "(3.20)*"
 
 
 def _is_cell(line: str) -> bool:
@@ -28,8 +29,9 @@ def _runs(text: str) -> list[tuple[str, list[str]]]:
         line = raw.strip()
         if not line:
             continue
-        if _is_cell(line):
-            cells.append(line)
+        bare = _MARK.sub("", line)
+        if bare and _is_cell(bare):
+            cells.append(bare)
         else:
             if cells:
                 out.append((" ".join(label), cells)); label, cells = [], []
@@ -43,11 +45,20 @@ def _header_cols(label: str, cells: list[str]) -> list[str] | None:
     """Period tags for a run of year numbers, or None if the run is not a header."""
     if not cells or not all(_YEAR.match(c) for c in cells):
         return None
-    if re.search(r"march\s*31", label, re.I):
+    fy = [m.end() for m in re.finditer(r"march\s*31", label, re.I)]
+    part = [m.end() for m in re.finditer(r"june|september|december|period|quarter|month", label, re.I)]
+    if fy and not (part and part[-1] > fy[-1]):      # the cue closest to the year cells decides ("...March 31," vs "...June 30,")
         return [f"FY{c[-2:]}" for c in cells]
-    if re.search(r"june|september|december|period|quarter|month", label, re.I):
+    if part:
         return ["STUB"] * len(cells)             # part-year column: never mistaken for a fiscal year
     return [f"FY{c[-2:]}" for c in cells]
+
+
+def _label_matches(label: str, aliases: list[str]) -> bool:
+    """Alias matches the row label by containment; an alias starting with '$' must match the END of the label
+    (so '$total equity' does not match 'Total Equity and Liabilities')."""
+    low = " ".join(label.lower().split()).rstrip(" :*.")
+    return any(low.endswith(a[1:].lower()) if a.startswith("$") else a.lower() in low for a in aliases)
 
 
 def find_in_text_rows(pages: list[ParsedPage], aliases: list[str], period: str) -> list[dict]:
@@ -64,8 +75,7 @@ def find_in_text_rows(pages: list[ParsedPage], aliases: list[str], period: str) 
                 building = True
                 continue
             building = False
-            low = label.lower()
-            if not cols or not any(a.lower() in low for a in aliases):
+            if not cols or not _label_matches(label, aliases):
                 continue
             if len(cells) != len(cols) or cols.count(want) != 1:
                 continue                                    # cell count / header mismatch: abstain

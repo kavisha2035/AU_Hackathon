@@ -1,10 +1,34 @@
 """IPO Working (Excel). Calculation cells are live formulas over input cells; engine remains the
-authority and is used to cross-check. Sheets: Extracted, Financials, Scenarios, Policy, Anchor, Exceptions."""
+authority and is used to cross-check. Sheets: Extracted, Financials, Scenarios, Policy, Anchor, Exceptions, Sources, Documents."""
 from __future__ import annotations
 from decimal import Decimal
+from datetime import datetime, timezone
 from openpyxl import Workbook
 from openpyxl.styles import Font
-from app.core.models import ComplianceTest, ExtractedField, Label
+from openpyxl.utils import get_column_letter
+from app.core.models import ComplianceTest, Document, ExtractedField, Label
+
+FMT_MONEY, FMT_SHARES, FMT_PCT, FMT_X, FMT_CONF, FMT_INR = '#,##0.00', '#,##0', '0.00%', '0.00"x"', '0.00', '#,##0.00'
+PCT_METRICS = {"ebitda_margin", "pat_margin", "revenue_growth", "pat_growth", "roe", "roce"}
+MULT_METRICS = {"debt_to_equity", "pe", "price_to_book", "ev_to_ebitda", "ev_to_sales"}
+
+
+def _unit_fmt(unit) -> str:
+    """Display format for an extracted value, from its unit. Display only: the stored value is never rounded."""
+    if unit == "shares": return FMT_SHARES
+    if unit == "percent": return FMT_CONF
+    return FMT_MONEY
+
+
+def _finish(ws, widths: dict[int, float] | None = None, wrap: tuple[int, ...] = ()):
+    """Bold header row, frozen under it, readable column widths."""
+    for c in ws[1]:
+        c.font = Font(bold=True)
+    ws.freeze_panes = "A2"
+    for i in range(1, ws.max_column + 1):
+        letter = get_column_letter(i)
+        longest = max((len(str(c.value)) for c in ws[letter][:60] if c.value is not None), default=8)
+        ws.column_dimensions[letter].width = (widths or {}).get(i, min(max(10, longest + 2), 60))
 
 INPUTS = ["revenue", "ebitda", "pat", "total_debt", "net_worth", "ebit", "capital_employed", "shares", "price",
           "prev_revenue", "prev_pat", "cash"]
@@ -44,7 +68,8 @@ def _num(v):
 
 def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Decimal | None],
                   scenarios: list[tuple[str, Decimal | None]], limits: dict[str, tuple], tests: list[ComplianceTest],
-                  anchor: dict | None, exceptions: list[dict]) -> dict[str, str]:
+                  anchor: dict | None, exceptions: list[dict], policy_info: dict | None = None,
+                  documents: list[Document] | None = None, trust: dict | None = None) -> dict[str, str]:
     """limits: name -> (existing, limit) in INR. Returns map of metric -> formula cell for cross-checking."""
     wb = Workbook(); b = Font(bold=True)
     ws = wb.active; ws.title = "Extracted"
@@ -52,19 +77,39 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
     for f in fields:
         ws.append([f.name, _num(f.value) if f.value is not None else "N/A", f.unit, f.period, f.doc_id, f.page,
                    f.confidence, f.status.value, Label.FACT.value])
+        r = ws.max_row
+        if isinstance(ws.cell(r, 2).value, (int, float)): ws.cell(r, 2).number_format = _unit_fmt(f.unit)
+        ws.cell(r, 7).number_format = FMT_CONF
+    _finish(ws)
 
-    fs = wb.create_sheet("Financials"); fs.append(["input", "value (INR mn; shares in millions; price in INR)", "label"])
+    fs = wb.create_sheet("Financials"); fs.append(["input", "value (INR mn; shares in millions; price in INR)", "label", "source status", "status reason"])
+    T_in = (trust or {}).get("inputs", {}); T_nd = (trust or {}).get("nodes", {})
+    def _show(st):      # display words; numbers are never changed by status
+        return {"verified": "VERIFIED", "unverified": "UNVERIFIED", "not_calculated": "NOT CALCULATED", "missing": "MISSING"}.get(st, st)
     cell = {}
     for i, k in enumerate(INPUTS, start=2):
         v = fin_inputs.get(k); fs.cell(i, 1, k); fs.cell(i, 2, _num(v) if v is not None else None)
         fs.cell(i, 3, Label.FACT.value); cell[k] = f"$B${i}"
+        fs.cell(i, 2).number_format = "#,##0.0000" if k == "shares" else FMT_MONEY
+        t = T_in.get(k)
+        if trust is not None:
+            fs.cell(i, 4, _show(t["status"]) if t else "MISSING")
+            fs.cell(i, 5, ((f"{t['source']}: " if t.get("source") else "") + t["reason"]).strip(": ") if t else "no extracted field is mapped to this input")
     r0 = len(INPUTS) + 4; fs.cell(r0 - 1, 1, "metric").font = b; fs.cell(r0 - 1, 2, "result (live formula)").font = b
+    if trust is not None:
+        fs.cell(r0 - 1, 4, "source status").font = b; fs.cell(r0 - 1, 5, "status reason").font = b
     out = {}
     for j, (name, req, den, tpl) in enumerate(RATIOS):
         r = r0 + j
         fs.cell(r, 1, name)
         fs.cell(r, 2, ratio_formula(req, den, tpl, cell))
         fs.cell(r, 3, Label.CALC.value); out[name] = f"Financials!B{r}"
+        if trust is not None:
+            n = T_nd.get(name, {})
+            fs.cell(r, 4, _show(n.get("status", "not assessed"))); fs.cell(r, 5, n.get("reason") or None)
+        fs.cell(r, 2).number_format = FMT_PCT if name in PCT_METRICS else FMT_X if name in MULT_METRICS else FMT_MONEY
+    _finish(fs, {1: 22, 2: 44, 3: 10, 4: 16, 5: 90})
+    for c in (fs.cell(r0 - 1, 1), fs.cell(r0 - 1, 2), fs.cell(r0 - 1, 4), fs.cell(r0 - 1, 5)): c.font = b
 
     sc = wb.create_sheet("Scenarios")
     sc.append(["limit", "existing", "limit_amount"] + [f"{n} bid" for n, _ in scenarios] + ["util/headroom per scenario →"])
@@ -75,6 +120,8 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
             col = 4 + k; L = sc.cell(2, col).column_letter
             sc.cell(i, col, f'=IF(OR(B{i}="",C{i}="",{L}$2=""),"manual review",'
                             f'(B{i}+{L}$2)/C{i})')       # utilisation
+            sc.cell(i, col).number_format = FMT_PCT
+        sc.cell(i, 2).number_format = FMT_SHARES; sc.cell(i, 3).number_format = FMT_SHARES
         # headroom rows follow
     base = 3 + len(limits) + 1
     sc.cell(base - 1, 1, "HEADROOM").font = b
@@ -83,18 +130,50 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
         for k in range(len(scenarios)):
             L = sc.cell(2, 4 + k).column_letter; r = 3 + i
             sc.cell(base + i, 4 + k, f'=IF(OR(B{r}="",C{r}="",{L}$2=""),"manual review",C{r}-(B{r}+{L}$2))')
+            sc.cell(base + i, 4 + k).number_format = FMT_SHARES
+    for k in range(len(scenarios)):
+        sc.cell(2, 4 + k).number_format = FMT_SHARES
+    _finish(sc, {1: 34})
+    sc.cell(base - 1, 1).font = b
 
     po = wb.create_sheet("Policy"); po.append(["rule", "scenario", "clause", "threshold", "actual", "status", "note", "label"])
     for t in tests:
         po.append([t.rule_id, t.scenario, t.clause, t.threshold, t.actual, t.status.value, t.note, Label.CALC.value])
+    if policy_info:                       # which policy the rules came from, and whether the uploaded policy matches it
+        po.append([])
+        po.append(["POLICY VERSION LOCK"]); po.cell(po.max_row, 1).font = b
+        for k, lab in (("policy_version", "policy version"), ("policy_document", "policy document"), ("effective_date", "effective date"),
+                       ("rules_version", "rules encoding version"), ("expected_checksum", "checksum rules were encoded from"),
+                       ("uploaded_checksum", "checksum of uploaded policy"), ("checksum_match", "checksums match"),
+                       ("rules_verified", "rules verified"), ("clauses_resolved", "clause references supplied"), ("rules_total", "rules total")):
+            v = policy_info.get(k)
+            po.append([lab, "not recorded" if v in (None, "") else v])
+        if policy_info.get("unresolved_rules"):
+            po.append(["clause TBD for", ", ".join(policy_info["unresolved_rules"])])
+
+    _finish(po, {1: 34, 7: 60})
 
     an = wb.create_sheet("Anchor")
     for k, v in (anchor or {}).items():
         if isinstance(v, dict):
             for kk, vv in v.items(): an.append([f"{k}.{kk}", _num(vv)])
         elif k != "exceptions": an.append([k, _num(v)])
+    an.insert_rows(1); an["A1"], an["B1"] = "item", "value"
+    _finish(an, {1: 34})
     ex = wb.create_sheet("Exceptions"); ex.append(["category", "item", "severity", "detail", "status"])
     for r in exceptions: ex.append([r[h] for h in ("category", "item", "severity", "detail", "status")])
+    _finish(ex, {4: 70})
     so = wb.create_sheet("Sources"); so.append(["field", "source_file", "page", "excerpt"])
     for f in fields: so.append([f.name, f.doc_id, f.page, f.excerpt])
+    _finish(so, {4: 80})
+    dc = wb.create_sheet("Documents")      # document registry metadata: what each figure was read from
+    dc.append(["doc_id", "file_name", "doc_type", "version", "source_owner", "confidentiality", "checksum", "ingested_at (UTC)",
+               "retrieved_at (UTC)"])
+    iso = lambda d: d.isoformat() if d else None
+    for d in documents or []:
+        dc.append([d.doc_id, d.file_name, d.doc_type, d.version or "not recorded", d.source_owner, d.confidentiality.value,
+                   d.checksum, iso(d.ingested_at), iso(d.retrieved_at) or "n/a"])
+    dc.append([])
+    dc.append(["workbook generated (UTC)", datetime.now(timezone.utc).isoformat(timespec="seconds")])
+    _finish(dc, {7: 78})
     wb.save(str(path)); return out

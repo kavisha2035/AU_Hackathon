@@ -23,11 +23,52 @@ def extract_numbers(text: str) -> list[Decimal]:
     return out
 
 
+_MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
+                                       "september", "october", "november", "december"], 1)}
+_DATE_TEXT = re.compile(r"\b([A-Za-z]+\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+,?\s+\d{4})\b")
+_ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def parse_date(raw: str):
+    """'October 15, 2026' / '15th October 2026' -> datetime.date, else None (never guesses an ambiguous or short form)."""
+    from datetime import date
+    t = re.sub(r"(\d)(?:st|nd|rd|th)\b", r"\1", raw.replace(",", " ")).split()
+    if len(t) != 3:
+        return None
+    try:
+        if t[0].isdigit():
+            d, m, y = int(t[0]), _MONTHS.get(t[1].lower()), int(t[2])
+        else:
+            m, d, y = _MONTHS.get(t[0].lower()), int(t[1]), int(t[2])
+        return date(y, m, d) if m else None
+    except (ValueError, TypeError):
+        return None
+
+
 def citation_ok(value: Decimal | str, page_text: str, tol: Decimal = Decimal("0")) -> bool:
-    """True if value appears on the cited page. Strings: normalised substring match."""
+    """True if value appears on the cited page. Strings: normalised substring match; an ISO date (2026-10-15) is cited
+    when the page prints that calendar date in any of the written forms above."""
+    if isinstance(value, str) and _ISO.match(value):
+        for m in _DATE_TEXT.finditer(re.sub(r"\s+", " ", page_text)):
+            d = parse_date(m.group(1))
+            if d and d.isoformat() == value:
+                return True
     if isinstance(value, str):
         norm = lambda s: re.sub(r"\s+", " ", s).strip().lower()
         return norm(value) in norm(page_text)
+    if value < 0:
+        # A negative figure is cited only if the page prints it as a loss: "(1,029.03)" or "-1,029.03". The unsigned
+        # digits alone could be a different (positive) number, so they do not verify a negative value.
+        mag = abs(value)
+        for m in re.finditer(r"(\(|[-\u2212\u2013])\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*\)?", page_text, re.I):
+            try:
+                if abs(Decimal(m.group(2).replace(",", "")) - mag) <= tol:
+                    return True
+            except InvalidOperation:
+                continue
+        return False
+    if value == 0 and re.search(r"\bnil\b", page_text, re.I):
+        return True        # a stated zero: "Nil" is how the page prints 0 (only zero gets this allowance)
     return any(abs(n - value) <= tol for n in extract_numbers(page_text))
 
 

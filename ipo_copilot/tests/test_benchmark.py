@@ -113,7 +113,7 @@ def test_short_text_page_is_not_treated_as_scanned(tmp_path):
     d.new_page()                                                                       # blank
     d.save(str(tmp_path / "x.pdf"))
     a, b = parse_pdf(tmp_path / "x.pdf")
-    assert a.method == "text" and "Fresh issue" in a.text and b.method in ("ocr", "ocr_unavailable")
+    assert a.method == "text" and "Fresh issue" in a.text and b.method == "blank"
 
 
 def test_cli_exit_code_and_reports(tmp_path):

@@ -6,22 +6,51 @@ import yaml
 from app.core.models import ExtractedField, ValidationStatus as V
 from app.core.verify import citation_ok
 from app.extract.llm import LLMClient
+from app.extract.multidoc import expand, to_value
 from app.extract.section_index import Section, pages_for, section_names
 from app.extract.table_parser import find_in_tables, parse_number
 from app.extract.text_rows import find_in_text_rows, find_patterns
+from app.extract.units import convert, detect_unit_near, is_money_unit
 from app.ingest.parse import ParsedPage
 
 CONF_VERIFIED, CONF_SINGLE, CONF_LOW = 0.97, 0.80, 0.40
+BATCH_SIZE = 20
 
 
 def load_fields(path="config/mandatory_fields.yaml") -> list[dict]:
-    return yaml.safe_load(open(path, encoding="utf-8"))["fields"]
+    """Field specs. `series` entries expand to one field per period: name `<name>_<period lower>` (revenue ... FY24 ->
+    revenue_fy24), sharing section / aliases / unit. Names are unique (checked)."""
+    cfg = yaml.safe_load(open(path, encoding="utf-8"))
+    out = list(cfg.get("fields", []))
+    for sr in cfg.get("series", []):
+        base = {k: v for k, v in sr.items() if k not in ("periods", "name")}
+        for per in sr["periods"]:
+            out.append({**base, "name": f"{sr['name']}_{per.lower()}", "period": per})
+    names = [f["name"] for f in out]
+    dup = {n for n in names if names.count(n) > 1}
+    if dup:
+        raise ValueError(f"duplicate field names in catalogue: {sorted(dup)}")
+    return out
+
+
+def describe(spec: dict) -> str:
+    """What the LLM is told about a field: aliases, plus the period and unit so it picks the right column."""
+    d = ", ".join(spec["aliases"])
+    if spec.get("period"):
+        d += f"; fiscal period {spec['period']} (year ended March 31)"
+    if spec.get("unit"):
+        d += f"; expected unit {spec['unit']}"
+    return d
 
 
 def _as_value(spec, raw):
     if spec.get("type", "number") == "number":
         if isinstance(raw, Decimal): return raw
+        if spec.get("nil_is_zero") and str(raw).strip().lower() in ("nil", "-", "—"):
+            return Decimal(0)                      # the document states "Nil": a stated zero, not a gap
         return parse_number(str(raw))
+    if spec.get("type") == "date":
+        return None if raw is None else to_value(spec, str(raw))
     return None if raw is None else str(raw)
 
 
@@ -41,7 +70,7 @@ def extract_field(spec: dict, doc_id: str, parsed: dict[int, ParsedPage], index:
     placeholder = na = None
     if spec.get("rules", True):          # rules: false => LLM-only field (no deterministic source is safe)
         # Rule sources in priority order; the first that yields a value is the rule candidate.
-        for h in find_patterns(sel, spec.get("patterns", [])):
+        for h in find_patterns(sel, [expand(p) for p in spec.get("patterns", [])]):
             if h["placeholder"]:
                 placeholder = placeholder or h
                 continue
@@ -63,7 +92,7 @@ def extract_field(spec: dict, doc_id: str, parsed: dict[int, ParsedPage], index:
             if prefetched is not None:       # answered by a per-section batch call
                 r = prefetched.get(spec["name"])
             else:
-                r = llm.extract(spec["name"], ", ".join(spec["aliases"]), {p: parsed[p].text for p in pages})
+                r = llm.extract(spec["name"], describe(spec), {p: parsed[p].text for p in pages})
         except Exception:      # provider outage / bad response: fall back to the table parser, never crash extraction
             r = None
         try:
@@ -90,10 +119,11 @@ def extract_field(spec: dict, doc_id: str, parsed: dict[int, ParsedPage], index:
         return ExtractedField(**base, status=V.CONFLICT, confidence=CONF_LOW, candidates=serial,
                               excerpt="table parser and LLM disagree")  # value left empty: reviewer decides
     c = cands[0] if len(cands) == 1 else cands[0]
-    if typ == "text":                    # the sentence was matched on that page by construction
+    if typ in ("text", "date"):          # the sentence was matched on that page by construction
         cited = c["source"] == "pattern"
     else:
-        cited = citation_ok(c["value"], parsed[c["page"]].text) or \
+        cited = (spec.get("nil_is_zero") and c["source"] == "pattern" and c["value"] == 0) or \
+            citation_ok(c["value"], parsed[c["page"]].text) or \
             (c["source"] == "table" and citation_ok(c["value"], " ".join(c["excerpt"].split("|"))))
     if cited and len(cands) == 2:
         conf, st = CONF_VERIFIED, V.VERIFIED
@@ -101,8 +131,22 @@ def extract_field(spec: dict, doc_id: str, parsed: dict[int, ParsedPage], index:
         conf, st = CONF_SINGLE, V.VERIFIED
     else:
         conf, st = CONF_LOW, V.LOW_CONFIDENCE   # reviewer sees page image
-    return ExtractedField(**base, value=c["value"], page=c["page"], excerpt=c["excerpt"],
-                          confidence=conf, status=st, candidates=serial)
+    value, src_unit, unit_note = c["value"], None, None
+    if typ == "number" and is_money_unit(spec.get("unit")):
+        # The configured unit is what downstream maths expects; the document states its own. Read it, convert
+        # exactly, and never guess: ambiguous or missing unit statements go to a human.
+        info = detect_unit_near({p: parsed[p].text for p in pages}, c["page"])
+        if info.status == "ok":
+            src_unit = info.unit
+            if info.unit != spec["unit"]:
+                value = convert(c["value"], info.unit, spec["unit"])
+                unit_note = f"converted from {info.unit} (as printed) to {spec['unit']}"
+        else:
+            st, conf = V.LOW_CONFIDENCE, min(conf, CONF_LOW)
+            unit_note = (f"ambiguous units on the page ({', '.join(info.found)}); confirm the unit" if info.status == "ambiguous"
+                         else f"no unit statement found on p{c['page']} or the preceding pages; confirm the unit")
+    return ExtractedField(**base, value=value, page=c["page"], excerpt=c["excerpt"], confidence=conf, status=st,
+                          candidates=serial, source_unit=src_unit, unit_note=unit_note)
 
 
 def _batch_by_section(fields, parsed, index, llm) -> dict:
@@ -115,17 +159,27 @@ def _batch_by_section(fields, parsed, index, llm) -> dict:
         specs = [f for f in fields if key(f) == sec]
         if not pages:
             continue
-        try:
-            res = llm.extract_batch([(f["name"], ", ".join(f["aliases"])) for f in specs], {p: parsed[p].text for p in pages})
-        except Exception:                                   # noqa: BLE001
-            res = {}
-        out.update({f["name"]: (res or {}).get(f["name"]) for f in specs})
+        for i in range(0, len(specs), BATCH_SIZE):          # bounded prompt/answer size for big sections
+            chunk = specs[i:i + BATCH_SIZE]
+            try:
+                res = llm.extract_batch([(f["name"], describe(f)) for f in chunk], {p: parsed[p].text for p in pages})
+            except Exception:                               # noqa: BLE001
+                res = {}
+            out.update({f["name"]: (res or {}).get(f["name"]) for f in chunk})
     return out
 
 
-def extract_all(fields: list[dict], doc_id, parsed, index, llm, llm_allowed) -> list[ExtractedField]:
+def extract_all(fields: list[dict], doc_id, parsed, index, llm, llm_allowed, on_field=None) -> list[ExtractedField]:
+    """on_field(done, total) is called before each field (it may raise to abort)."""
     pre = _batch_by_section(fields, parsed, index, llm) if (llm is not None and llm_allowed and hasattr(llm, "extract_batch")) else None
-    return [extract_field(s, doc_id, parsed, index, llm, llm_allowed, prefetched=pre) for s in fields]
+    out = []
+    for k, s in enumerate(fields):
+        if on_field:
+            on_field(k, len(fields))
+        out.append(extract_field(s, doc_id, parsed, index, llm, llm_allowed, prefetched=pre))
+    if on_field:
+        on_field(len(fields), len(fields))
+    return out
 
 
 def exception_queue(records: list[ExtractedField]) -> dict:

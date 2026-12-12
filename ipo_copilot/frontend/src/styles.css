@@ -16,3 +16,7 @@ textarea,input{width:100%;box-sizing:border-box;margin:4px 0;padding:6px}header 
 .btns{display:flex;gap:6px;margin:6px 0}.row{display:flex;gap:6px}.muted{color:#778}
 button{padding:6px 12px;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.5}
 .conflict{border-top:1px solid #eef;padding:8px 0}.obs{display:block;margin:3px 0}.obs input{width:auto;margin-right:6px}
+
+.progress{margin:6px 0;font-size:13px}.progress progress{width:260px;height:14px;vertical-align:middle}
+
+.login{display:flex;flex-direction:column;gap:8px;max-width:320px;margin:15vh auto;padding:16px;border:1px solid #ccc;border-radius:6px}

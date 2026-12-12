@@ -49,7 +49,7 @@ def test_working_formulas(tmp_path):
     cells = write_working(p, [F("x", D(1))], fin, [("A", D(4)), ("B", None)],
                           {"industry_group": (D(45), D(50))}, [], None, [])
     wb = load_workbook(p)
-    assert wb.sheetnames == ["Extracted", "Financials", "Scenarios", "Policy", "Anchor", "Exceptions", "Sources"]
+    assert wb.sheetnames == ["Extracted", "Financials", "Scenarios", "Policy", "Anchor", "Exceptions", "Sources", "Documents"]
     f = wb["Financials"][cells["pat_margin"].split("!")[1]].value
     assert f.startswith("=") and "/" in f and "$B$" in f             # live formula over input cells, not a pasted number
     assert "division by zero" in f and "negative denominator" in f and "input missing" in f

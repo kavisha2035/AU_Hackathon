@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
-import { makeApi } from "./api.js";
+import { makeApi, authMode, login, logout } from "./api.js";
 import Setup from "./Setup.jsx";
 import Conflicts from "./Conflicts.jsx";
 import Versions from "./Versions.jsx";
@@ -9,10 +9,43 @@ const STATUS = {
 };
 const label = (s) => STATUS[s] || s;
 
+// Auth gate: in secure mode the user must sign in; the role is whatever the server's user record says.
 export default function App() {
-  const [user, setUser] = useState("analyst1");
-  const [role, setRole] = useState("reviewer");
-  const api = useMemo(() => makeApi(user, role), [user, role]);
+  const [mode, setMode] = useState(null);
+  const [session, setSession] = useState(() => { try { return JSON.parse(sessionStorage.getItem("ipo_session")); } catch { return null; } });
+  useEffect(() => { authMode().then(setMode); }, []);
+  const end = useCallback(() => { sessionStorage.removeItem("ipo_session"); setSession(null); }, []);
+  useEffect(() => { makeApi.onUnauthorized = end; return () => { makeApi.onUnauthorized = null; }; }, [end]);
+  if (!mode) return <div className="msg">Loading…</div>;
+  if (mode.mode === "dev-insecure") return <Workspace insecure />;
+  if (!session) return <Login configured={mode.configured} onDone={(s) => { sessionStorage.setItem("ipo_session", JSON.stringify(s)); setSession(s); }} />;
+  return <Workspace session={session} onLogout={() => { logout(session.token); end(); }} />;
+}
+
+function Login({ configured, onDone }) {
+  const [u, setU] = useState(""); const [p, setP] = useState(""); const [err, setErr] = useState("");
+  const submit = async (e) => {
+    e.preventDefault(); setErr("");
+    try { const r = await login(u, p); onDone({ token: r.token, user: r.username, role: r.role }); } catch (x) { setErr(x.message); }
+  };
+  return (
+    <form className="login" onSubmit={submit}>
+      <b>IPO Copilot — sign in</b>
+      {!configured && <div className="msg err" role="alert">No users are configured on the server, so sign-in is unavailable. See the README (Authentication).</div>}
+      <input value={u} onChange={(e) => setU(e.target.value)} aria-label="username" placeholder="username" autoComplete="username" />
+      <input type="password" value={p} onChange={(e) => setP(e.target.value)} aria-label="password" placeholder="password" autoComplete="current-password" />
+      <button type="submit">Sign in</button>
+      {err && <div className="msg err" role="alert">{err}</div>}
+    </form>
+  );
+}
+
+function Workspace({ session, onLogout, insecure }) {
+  const [devUser, setUser] = useState("analyst1");
+  const [devRole, setRole] = useState("reviewer");
+  const user = session ? session.user : devUser;
+  const role = session ? session.role : devRole;
+  const api = useMemo(() => makeApi(user, role, session && session.token), [user, role, session]);
   const [cases, setCases] = useState([]);
   const [caseId, setCaseId] = useState("");
   const [fields, setFields] = useState([]);
@@ -77,10 +110,20 @@ export default function App() {
         </select>
         {versions && <span className="pill">v{versions.current} · {versions.status}</span>}
         <span className="spacer" />
-        <input value={user} onChange={(e) => setUser(e.target.value)} aria-label="user" size={10} />
-        <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="role">
-          <option>analyst</option><option>reviewer</option><option>approver</option>
-        </select>
+        {session ? (
+          <>
+            <span className="pill" aria-label="signed-in">{user} · {role}</span>
+            <button onClick={onLogout}>Sign out</button>
+          </>
+        ) : (
+          <>
+            <span className="pill err" title="Server runs with IPO_AUTH_MODE=dev-insecure: roles are self-asserted">DEV-INSECURE</span>
+            <input value={user} onChange={(e) => setUser(e.target.value)} aria-label="user" size={10} />
+            <select value={role} onChange={(e) => setRole(e.target.value)} aria-label="role">
+              <option>analyst</option><option>reviewer</option><option>approver</option>
+            </select>
+          </>
+        )}
       </header>
 
       {msg && <div className={"msg " + (msg.ok ? "ok" : "err")} role="alert">{msg.text}</div>}

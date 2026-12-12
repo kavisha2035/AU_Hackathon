@@ -7,7 +7,7 @@ from decimal import Decimal
 from app.core.models import AuditEvent
 
 # lower number = higher authority (UC2 Task 3)
-RANK = {"rhp": 1, "exchange_filing": 2, "issuer_filing": 2, "lead_manager_filing": 2,
+RANK = {"rhp": 1, "prospectus": 1, "basis_for_offer_price": 2, "basis_of_allotment": 2, "post_offer_report": 2, "exchange_filing": 2, "issuer_filing": 2, "lead_manager_filing": 2,
         "anchor_letter": 3, "policy_extract": 4, "market_snapshot": 5, "price_band_ad": 5,
         "previous_note": 6}
 
@@ -32,6 +32,7 @@ class Conflict:
     rationale: str | None = None
     reviewer: str | None = None
     resolved_at: datetime | None = None
+    history: list = field(default_factory=list)      # earlier resolutions that were superseded by changed observations
 
     @property
     def suggested(self) -> Observation:
@@ -57,6 +58,47 @@ def detect(observations: list[Observation], tol: dict[str, Decimal] | None = Non
         if any(_differs(obs[i].value, obs[j].value, t) for i in range(len(obs)) for j in range(i + 1, len(obs))):
             out.append(Conflict(f, obs))
     return out
+
+
+def obs_sig(o: Observation) -> tuple:
+    return (o.field, str(o.value), o.source_type, o.doc_id, o.page)
+
+
+def _conflict_sig(c: Conflict) -> tuple:
+    return tuple(sorted(obs_sig(o) for o in c.observations))
+
+
+def reconcile(old: list[Conflict], new: list[Conflict]) -> tuple[list[Conflict], list[str]]:
+    """Merge freshly detected conflicts with the existing ones WITHOUT losing a reviewer's recorded resolution.
+      * same field, same observations, was resolved  -> the resolution (choice, rationale, reviewer, time) is carried over;
+      * same field, observations changed, was resolved -> reopened (unresolved), the old resolution is kept in `history`;
+      * resolved conflict whose observations no longer disagree -> kept as it was (the record is never discarded);
+      * unresolved conflict that disappeared -> dropped, and named in the notes so the change is auditable.
+    Returns (conflicts, notes)."""
+    prev = {k.field: k for k in old}; out, notes = [], []
+    for k in new:
+        o = prev.get(k.field)
+        if o is None:
+            out.append(k); continue
+        k.history = list(o.history)
+        if o.resolved and _conflict_sig(o) == _conflict_sig(k):
+            k.resolved, k.rationale, k.reviewer, k.resolved_at = True, o.rationale, o.reviewer, o.resolved_at
+            k.chosen = next(x for x in k.observations if obs_sig(x) == obs_sig(o.chosen))
+            notes.append(f"{k.field}: resolution kept")
+        elif o.resolved:
+            k.history.append(dict(chosen=f"{o.chosen.doc_id}:{o.chosen.value}", rationale=o.rationale, reviewer=o.reviewer,
+                                  resolved_at=o.resolved_at.isoformat() if o.resolved_at else None))
+            notes.append(f"{k.field}: observations changed, resolution by {o.reviewer} reopened (kept in history)")
+        out.append(k)
+    seen = {k.field for k in new}
+    for f, o in prev.items():
+        if f in seen:
+            continue
+        if o.resolved:
+            out.append(o); notes.append(f"{f}: observations no longer disagree; resolution record retained")
+        else:
+            notes.append(f"{f}: unresolved conflict removed")
+    return out, notes
 
 
 def resolve(c: Conflict, chosen_index: int, reviewer: str, rationale: str,

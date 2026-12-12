@@ -40,7 +40,7 @@ def test_parse_text_scan_toc(tmp_path):
     make_pdf(f, ["Post issue shares 5,72,82,100 in the capital structure", ""])
     pp = parse_pdf(f)
     assert pp[0].method == "text" and "5,72,82,100" in pp[0].text
-    assert pp[1].method in ("ocr", "ocr_unavailable")           # blank page routed to OCR
+    assert pp[1].method == "blank" and pp[1].text == ""         # verified-empty page, recorded as blank (not silently empty)
     assert toc(f) == [(1, "Capital Structure", 2)]
     assert render_page_png(f, 1)[:4] == b"\x89PNG"
     assert [p.page for p in parse_pdf(f, pages=[1])] == [1]

@@ -6,7 +6,8 @@ from pathlib import Path
 from app.core.models import Confidentiality, Document
 
 DOC_TYPES = {"rhp", "anchor_letter", "policy_extract", "exposure_summary", "market_snapshot",
-             "price_band_ad", "rating_rationale", "template", "previous_note"}
+             "price_band_ad", "rating_rationale", "template", "previous_note",
+             "prospectus", "basis_for_offer_price", "basis_of_allotment", "post_offer_report"}
 SNAPSHOT_TYPES = {"market_snapshot"}
 # Internal/confidential types may never be sent to the LLM.
 DEFAULT_CONF = {"policy_extract": Confidentiality.CONFIDENTIAL, "exposure_summary": Confidentiality.CONFIDENTIAL}

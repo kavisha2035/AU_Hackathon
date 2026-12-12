@@ -5,7 +5,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 import yaml
-from app.core.models import CalculatedMetric, ComplianceTest, ExtractedField, Label
+from app.calc.provenance import field_trust
+from app.core.models import CalculatedMetric, ComplianceTest, ExtractedField, Label, ValidationStatus as V
 from typing import Callable
 from app.generate.narrative import NarrativeLLM, draft_section_ex, fmt
 
@@ -31,39 +32,60 @@ def load_template(ipo_type: str, path="config/ic_note_template.yaml") -> dict:
     return yaml.safe_load(open(path, encoding="utf-8"))[ipo_type]
 
 
-def build_records(fields: list[ExtractedField], metrics: list[CalculatedMetric]) -> dict[str, str]:
-    r = {f.name: fmt(f.value, f.unit) for f in fields if f.value is not None}
-    r.update({m.metric: fmt(m.result, m.unit) for m in metrics if m.result is not None})
+UNVERIFIED_TAG = " [UNVERIFIED: low confidence, check source before relying on it]"
+TAGS = {Label.FACT: "FACT", Label.CALC: "CALC", Label.NARRATIVE: "AI", Label.PENDING: "PENDING REVIEWER"}
+LEGEND = ("Labels: [FACT] extracted from source; [CALC] system calculation; [AI] AI-generated narrative; "
+          "[PENDING REVIEWER] placeholder a human must complete (not AI-generated). Values marked UNVERIFIED are not confirmed "
+          "against the source and are excluded from AI narrative. All outputs require human review. This draft makes no investment decision.")
+
+
+def _trusted(f: ExtractedField, accepted: set[str]) -> bool:
+    """A value may be stated as fact / given to the narrative only if it is verified against its source,
+    reviewer-corrected with a supported citation, or explicitly accepted by a reviewer (same rule as calculation inputs)."""
+    return field_trust(f, accepted)[0] != "unverified"
+
+
+def build_records(fields: list[ExtractedField], metrics: list[CalculatedMetric], accepted: set[str] | None = None) -> dict[str, str]:
+    r = {f.name: fmt(f.value, f.unit) for f in fields if f.value is not None and _trusted(f, accepted or set())}
+    r.update({m.metric: fmt(m.result, m.unit) for m in metrics if m.result is not None and m.status != "unverified"})
     return r
 
 
 def build_note(ipo_type: str, fields: list[ExtractedField], metrics: list[CalculatedMetric],
                tests: list[ComplianceTest], anchor: dict | None, llm: NarrativeLLM | None,
                extra_records: dict[str, str] | None = None,
-               context_for: Callable[[str], str | None] | None = None, template_path="config/ic_note_template.yaml") -> list[Section]:
+               context_for: Callable[[str], str | None] | None = None, template_path="config/ic_note_template.yaml",
+               accepted: set[str] | None = None) -> list[Section]:
     tpl = load_template(ipo_type, template_path)
     F = {f.name: f for f in fields}; M = {m.metric: m for m in metrics}
-    rec = {**build_records(fields, metrics), **(extra_records or {})}
+    accepted = accepted or set()
+    rec = {**build_records(fields, metrics, accepted), **(extra_records or {})}
     na_rules = set(tpl.get("na_rules", []))
     out = []
     for spec in tpl["sections"]:
         s = Section(spec["key"], spec["title"])
         if spec.get("human_only"):
-            s.items.append(Item(Label.NARRATIVE, f"Recommendation: {HUMAN}"))
-            s.items.append(Item(Label.NARRATIVE, f"Proposed amount / scenario chosen: {HUMAN}"))
+            s.items.append(Item(Label.PENDING, f"Recommendation: {HUMAN}"))
+            s.items.append(Item(Label.PENDING, f"Proposed amount / scenario chosen: {HUMAN}"))
             out.append(s); continue
         for n in spec["fields"]:
             f = F.get(n)
             if f is None or f.value is None:
                 s.items.append(Item(Label.FACT, f"{n}: N/A"))
             else:
-                s.items.append(Item(Label.FACT, f"{n}: {fmt(f.value, f.unit)}" + (f" ({f.period})" if f.period else ""),
+                flag = "" if _trusted(f, accepted) else UNVERIFIED_TAG
+                if f.unit_note and "confirm the unit" in f.unit_note:
+                    flag += " [UNIT NOT CONFIRMED]"
+                s.items.append(Item(Label.FACT, f"{n}: {fmt(f.value, f.unit)}" + (f" ({f.period})" if f.period else "") + flag,
                                     f"{f.doc_id} p{f.page}"))
         for n in spec["metrics"]:
             m = M.get(n)
-            s.items.append(Item(Label.CALC, f"{n}: {fmt(m.result)}  [{m.formula}]" if m and m.result is not None
-                                else f"{n}: N/A" + (f" ({m.exception})" if m and m.exception else ""),
-                                "system calculation"))
+            if m and m.result is not None:
+                flag = f" [UNVERIFIED: {m.status_reason.removeprefix('UNVERIFIED because ')}]" if m.status == "unverified" else ""
+                s.items.append(Item(Label.CALC, f"{n}: {fmt(m.result)}  [{m.formula}]{flag}", "system calculation"))
+            else:
+                why = (m.status_reason if m and m.status == "not_calculated" and m.status_reason else m.exception if m else None)
+                s.items.append(Item(Label.CALC, f"{n}: N/A" + (f" ({why})" if why else ""), "system calculation"))
         if spec.get("anchor") and anchor:
             for k in ("top10_share_pct", "anchor_share_of_qib_pct", "lockin_30d_pct", "lockin_90d_pct"):
                 s.items.append(Item(Label.CALC, f"{k}: {fmt(anchor.get(k))}", "anchor analysis"))
@@ -74,7 +96,8 @@ def build_note(ipo_type: str, fields: list[ExtractedField], metrics: list[Calcul
                 na = t.rule_id in na_rules
                 s.items.append(Item(Label.CALC, f"{t.rule_id}{' [' + t.scenario + ']' if t.scenario else ''} "
                                     f"(clause {t.clause or 'n/a'}): " + ("N/A for this IPO type" if na else
-                                    f"{t.status.value.upper()}; actual {t.actual}; threshold {t.threshold}"),
+                                    f"{t.status.value.upper()}; actual {t.actual}; threshold {t.threshold}"
+                                    + ("; policy not verified, result is NOT a conclusion" if t.note.startswith("BLOCKED") else "")),
                                     "policy engine"))
         avail = [p for p in spec["placeholders"] if p in rec]      # only placeholders that have a verified value
         ctx = context_for(spec["rhp_section"]) if (context_for and spec.get("rhp_section")) else None
@@ -93,9 +116,8 @@ def completeness(sections: list[Section]) -> float:
 def write_docx(sections: list[Section], path, title="IC Note (DRAFT)") -> None:
     from docx import Document
     d = Document(); d.add_heading(title, 0)
-    d.add_paragraph("Labels: [FACT] extracted from source; [CALC] system calculation; [AI] AI-generated narrative. "
-                    "All outputs require human review. This draft makes no investment decision.")
-    tag = {Label.FACT: "FACT", Label.CALC: "CALC", Label.NARRATIVE: "AI"}
+    d.add_paragraph(LEGEND)
+    tag = TAGS
     for s in sections:
         d.add_heading(s.title, 1)
         for i in s.items:
@@ -109,8 +131,8 @@ def write_docx(sections: list[Section], path, title="IC Note (DRAFT)") -> None:
 def write_pdf(sections: list[Section], path, title="IC Note (DRAFT)") -> None:
     """Simple PDF via PyMuPDF (no Word/LibreOffice dependency)."""
     import fitz
-    lines = [title, ""]
-    tag = {Label.FACT: "FACT", Label.CALC: "CALC", Label.NARRATIVE: "AI"}
+    lines = [title, LEGEND, ""]
+    tag = TAGS
     for s in sections:
         lines += [s.title.upper()] + [f"[{tag[i.label]}] {i.text}" + (f" (src: {i.source})" if i.source else "") for i in s.items]
         if s.narrative: lines.append(f"[AI] {s.narrative}")

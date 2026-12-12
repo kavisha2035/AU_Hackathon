@@ -22,6 +22,7 @@ class ValidationStatus(str, Enum):
 
 class Label(str, Enum):
     FACT = "extracted_fact"; CALC = "system_calculation"; NARRATIVE = "ai_narrative"
+    PENDING = "pending_reviewer"      # a placeholder a human must fill in: not AI-generated, not a fact
 
 
 class CheckStatus(str, Enum):
@@ -43,6 +44,8 @@ class ExtractedField(BaseModel):
     critical: bool = False
     confidentiality: Confidentiality = Confidentiality.PUBLIC
     citation_ack: str | None = None   # reviewer acknowledgement of an unverified citation
+    source_unit: str | None = None    # unit the document states for this value (INR_mn, INR_cr ...), when detected
+    unit_note: str | None = None      # why the unit could not be confirmed / that a conversion was applied
     candidates: list[dict] = Field(default_factory=list)  # raw table/LLM candidates, kept for reviewer
 
 
@@ -50,6 +53,11 @@ class CalculatedMetric(BaseModel):
     metric: str; result: Decimal | None; formula: str
     inputs: dict[str, Decimal | None]; unit: str; period: str | None = None
     exception: str | None = None  # e.g. "input missing", "division by zero"
+    # Trust in the result, from the source status of every input it depends on (see app/calc/provenance.py).
+    # None = provenance not assessed. "verified" | "unverified" | "not_calculated". The number itself is never altered by this.
+    status: str | None = None
+    status_reason: str | None = None
+    unverified_inputs: list[str] = []      # e.g. ["pat <- restated_pat_fy26 (low confidence)"]
 
 
 class ComplianceTest(BaseModel):

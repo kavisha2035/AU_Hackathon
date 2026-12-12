@@ -38,7 +38,30 @@ class IPOInputs:
 
 
 def load_rules(path="config/policy/rules.yaml") -> dict:
-    return yaml.safe_load(open(path, encoding="utf-8"))
+    cfg = yaml.safe_load(open(path, encoding="utf-8"))
+    ids = [r.get("rule_id") for r in cfg.get("rules", [])]
+    if not ids or len(set(ids)) != len(ids) or any(not i for i in ids):
+        raise ValueError("policy rules: rule_id missing or duplicated")
+    for r in cfg["rules"]:
+        r.setdefault("clause", "TBD")                 # an absent clause is an unresolved clause, never a blank pass
+    return cfg
+
+
+def policy_info(cfg: dict, uploaded_checksum: str | None) -> dict:
+    """Version-lock facts for display / audit: which policy the rules were encoded from, whether the uploaded policy
+    is that document, and how many rules are verified and carry a real clause reference."""
+    from app.policy.verify import is_unresolved
+    rules = cfg["rules"]
+    exp = cfg.get("policy_checksum")
+    return {
+        "policy_version": cfg.get("policy_version"), "policy_document": cfg.get("policy_document"),
+        "effective_date": cfg.get("effective_date"), "rules_version": cfg.get("rules_version"),
+        "expected_checksum": exp, "uploaded_checksum": uploaded_checksum,
+        "checksum_match": bool(exp) and exp == uploaded_checksum,
+        "rules_total": len(rules), "rules_verified": sum(1 for r in rules if r.get("verified")),
+        "clauses_resolved": sum(1 for r in rules if not is_unresolved(r.get("clause"))),
+        "unresolved_rules": [r["rule_id"] for r in rules if is_unresolved(r.get("clause"))],
+    }
 
 
 def run_all(inp: IPOInputs, scenarios: list[Scenario], exp: Exposure, cfg: dict,
@@ -63,7 +86,7 @@ def run_all(inp: IPOInputs, scenarios: list[Scenario], exp: Exposure, cfg: dict,
         t.append(pe.limit_check("ANNUAL_IPO_LIMIT", exp.annual_ipo_existing, s.amount, exp.annual_ipo_limit, s.name))
         t.append(pe.limit_check("CAPMKT_EXPOSURE_LIMIT", exp.capmkt_existing, s.amount, exp.capmkt_limit, s.name))
     for x in t:
-        x.clause = R.get(x.rule_id, {}).get("clause", "")
+        x.clause = R.get(x.rule_id, {}).get("clause") or "TBD"
     reason = None
     try:
         pe.assert_policy_ok(cfg.get("policy_checksum"), uploaded_checksum, cfg["rules"])

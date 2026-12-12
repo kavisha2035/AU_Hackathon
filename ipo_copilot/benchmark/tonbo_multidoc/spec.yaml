@@ -1,0 +1,11 @@
+# All seven Tonbo documents under their own doc types (files are supplied separately, kept at the repository root; not committed).
+case_id: tonbo-multidoc
+ipo_type: mainboard
+documents:
+  - {path: ../../../Red-Herring-Prospectus.pdf, doc_type: rhp, owner: issuer}
+  - {path: ../../../C3A40216-1DD8-4FA4-8BEB-C2DE5651DEC9.pdf, doc_type: prospectus, owner: issuer}
+  - {path: ../../../1ACACE31-A0DB-415D-B763-B1A5992D36D6.pdf, doc_type: price_band_ad, owner: issuer}
+  - {path: ../../../D5EBD906-1876-4CA7-A42D-2318394A2745.pdf, doc_type: basis_for_offer_price, owner: issuer}
+  - {path: ../../../55F3FDCC-7B72-4954-B824-A344BF8C6086.pdf, doc_type: basis_of_allotment, owner: issuer}
+  - {path: ../../../20261014-45.pdf, doc_type: anchor_letter, owner: exchange}
+  - {path: ../../../6200.pdf, doc_type: post_offer_report, owner: issuer}

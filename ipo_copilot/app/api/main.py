@@ -1,6 +1,6 @@
 """FastAPI layer. Auth is a stub: X-User and X-Role headers (replace with SSO before real use)."""
 from __future__ import annotations
-import re, tempfile
+import re, tempfile, threading, time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -8,10 +8,12 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from app import store
+from app import auth, store
 from app.audit.review import ReviewError, UnknownField
 from app.core.access import Forbidden
 from app.core.models import AuditEvent, Confidentiality, Role
+from app.ingest.ocr import OCRError
+from app.jobs import ExtractionCancelled, Job
 from app.llm_factory import get_extractor, get_narrator, llm_status
 from app.pipeline import Case
 from app.policy.rating import Rating
@@ -24,10 +26,22 @@ DATA = Path("data/cases")
 @asynccontextmanager
 async def lifespan(_):
     CASES.update(store.load_all(DATA))          # cases survive a restart
+    if auth.mode() == "dev-insecure":
+        print("WARNING: IPO_AUTH_MODE=dev-insecure: X-User/X-Role headers are trusted. For local demos and tests only.")
+    elif not auth.load_users():
+        print("NOTE: no users configured (IPO_USERS_FILE); the API will reject every request until users are added.")
     yield
 
 
 app = FastAPI(title="IPO Copilot", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def mark_insecure_mode(request, call_next):
+    resp = await call_next(request)
+    if auth.mode() == "dev-insecure":
+        resp.headers["X-Auth-Mode"] = "dev-insecure: role headers are trusted, do not expose this server"
+    return resp
 
 
 @app.middleware("http")
@@ -46,15 +60,52 @@ class User(BaseModel):
     name: str; role: Role
 
 
-def user(x_user: str = Header(...), x_role: str = Header(...)) -> User:
+def user(authorization: str | None = Header(None), x_user: str | None = Header(None), x_role: str | None = Header(None)) -> User:
+    """Server-side identity. Secure mode (default) takes the role from the logged-in user's record and ignores the
+    X-User / X-Role headers; those are trusted only when IPO_AUTH_MODE=dev-insecure (see app/auth.py)."""
     try:
-        return User(name=x_user, role=Role(x_role))
-    except ValueError:
-        raise HTTPException(400, "invalid role")
+        name, role = auth.authenticate(authorization, x_user, x_role)
+    except auth.AuthError as e:
+        raise HTTPException(e.status, e.detail, headers={"WWW-Authenticate": "Bearer"} if e.status == 401 else None)
+    return User(name=name, role=role)
+
+
+valid_case_id = store.valid_case_id
+
+
+class LoginIn(BaseModel):
+    username: str; password: str
+
+
+@app.get("/auth/mode")
+def auth_mode():
+    return {"mode": auth.mode(), "configured": bool(auth.load_users()) if auth.mode() == "secure" else True}
+
+
+@app.post("/auth/login")
+def login(body: LoginIn):
+    try:
+        token, name, role = auth.SESSIONS.login(body.username, body.password)
+    except auth.AuthError as e:
+        raise HTTPException(e.status, e.detail)
+    return {"token": token, "username": name, "role": role.value, "expires_in": auth.SESSION_TTL_S}
+
+
+@app.post("/auth/logout")
+def logout(authorization: str | None = Header(None)):
+    tok = auth.bearer(authorization)
+    if tok:
+        auth.SESSIONS.logout(tok)
+    return {"ok": True}
+
+
+@app.get("/auth/me")
+def me(u: User = Depends(user)):
+    return {"username": u.name, "role": u.role.value}
 
 
 def case(case_id: str) -> Case:
-    if case_id not in CASES:
+    if not valid_case_id(case_id) or case_id not in CASES:
         raise HTTPException(404, "case not found")
     return CASES[case_id]
 
@@ -85,13 +136,26 @@ async def _review(_, e):
     return JSONResponse({"detail": str(e)}, 409)
 
 
+@app.exception_handler(OCRError)
+async def _ocr_error(_, e):
+    from fastapi.responses import JSONResponse
+    return JSONResponse({"detail": f"unreadable scanned page ({type(e).__name__}): {e}", "page": e.page}, 422)
+
+
 @app.post("/cases")
 def create_case(case_id: str, ipo_type: str = "mainboard", approvals_required: int = 1, u: User = Depends(user)):
     if ipo_type not in ("mainboard", "sme"):
         raise HTTPException(400, "ipo_type must be mainboard or sme")
     if not 1 <= approvals_required <= 5:
         raise HTTPException(400, "approvals_required must be 1-5")
-    CASES[case_id] = Case(case_id, ipo_type, DATA / case_id, approvals_required=approvals_required)
+    if not valid_case_id(case_id):
+        raise HTTPException(400, "case id must be 1-64 characters: letters, digits, '-' or '_', starting with a letter or digit")
+    root = (DATA / case_id).resolve()
+    if DATA.resolve() not in root.parents:                      # defence in depth: the case folder must sit inside DATA
+        raise HTTPException(400, "invalid case id")
+    if case_id in CASES or root.exists():
+        raise HTTPException(409, f"case {case_id} already exists; existing cases are never overwritten")
+    CASES[case_id] = Case(case_id, ipo_type, root, approvals_required=approvals_required)
     return {"case_id": case_id, "ipo_type": ipo_type, "approvals_required": approvals_required}
 
 
@@ -124,6 +188,8 @@ async def upload(case_id: str, doc_type: str = Form(...), source_owner: str = Fo
 @app.post("/cases/{case_id}/extract")
 def extract(case_id: str, u: User = Depends(user)):
     c = case(case_id)
+    if _running(case_id):
+        raise HTTPException(409, "extraction already running for this case")
     try:
         c.extract(get_extractor())   # None unless IPO_LLM enabled; public docs only (registry gate)
     except StopIteration:
@@ -133,6 +199,64 @@ def extract(case_id: str, u: User = Depends(user)):
             raise HTTPException(400, "the RHP file could not be read as a PDF")
         raise
     return {"fields": len(c.fields), "llm_extraction": llm_status()["enabled"] and c.registry.llm_allowed(c.rhp_id)}
+
+
+JOBS: dict[str, Job] = {}
+
+
+def _running(case_id: str) -> bool:
+    j = JOBS.get(case_id)
+    return bool(j and j.state == "running")
+
+
+def _extract_job(c: Case, job: Job) -> None:
+    try:
+        c.extract(get_extractor(), progress=job.progress)
+        job.fields = len(c.fields)
+        job.llm_extraction = llm_status()["enabled"] and c.registry.llm_allowed(c.rhp_id)
+        store.save_case(c)                                          # no request to trigger the persistence middleware
+        job.state = "succeeded"
+    except ExtractionCancelled:
+        job.state = "cancelled"
+    except StopIteration:
+        job.state, job.error = "failed", "upload an rhp document first"
+    except OCRError as e:                                           # scanned page we could not read: say so, never continue
+        job.state, job.error = "failed", f"unreadable scanned page ({type(e).__name__}): {e}"
+    except Exception as e:                                          # noqa: BLE001
+        job.state = "failed"
+        job.error = ("the RHP file could not be read as a PDF" if type(e).__name__ in ("FileDataError", "EmptyFileError")
+                     else f"extraction failed: {type(e).__name__}: {e}")
+    finally:
+        job.finished = time.monotonic()
+
+
+@app.post("/cases/{case_id}/extract/start", status_code=202)
+def extract_start(case_id: str, u: User = Depends(user)):
+    c = case(case_id)
+    if _running(case_id):
+        raise HTTPException(409, "extraction already running for this case")
+    if not any(d.doc_type == "rhp" for d in c.registry.docs.values()):
+        raise HTTPException(400, "upload an rhp document first")
+    job = JOBS[case_id] = Job()
+    threading.Thread(target=_extract_job, args=(c, job), daemon=True, name=f"extract-{case_id}").start()
+    return job.view()
+
+
+@app.get("/cases/{case_id}/extract/status")
+def extract_status(case_id: str, u: User = Depends(user)):
+    case(case_id)
+    j = JOBS.get(case_id)
+    return j.view() if j else {"state": "idle", "percent": 0}
+
+
+@app.post("/cases/{case_id}/extract/cancel")
+def extract_cancel(case_id: str, u: User = Depends(user)):
+    case(case_id)
+    j = JOBS.get(case_id)
+    if not j or j.state != "running":
+        raise HTTPException(409, "no extraction is running")
+    j.cancel.set()
+    return {"state": "cancelling"}
 
 
 @app.get("/cases/{case_id}/fields")
@@ -220,7 +344,7 @@ def scenarios(case_id: str, body: list[Scen], u: User = Depends(user)):
 @app.post("/cases/{case_id}/policy/run")
 def policy(case_id: str, u: User = Depends(user)):
     c = live(case_id); c.run_policy()
-    return {"blocked": c.policy_blocked, "tests": c.tests_for(u.role)}
+    return {"blocked": c.policy_blocked, "policy": c.policy_info, "tests": c.tests_for(u.role)}
 
 
 @app.get("/cases/{case_id}/exceptions")
@@ -307,8 +431,15 @@ class Obs(BaseModel):
 
 @app.put("/cases/{case_id}/observations")
 def set_observations(case_id: str, body: list[Obs], u: User = Depends(user)):
-    """Submit per-source values; conflicts are detected (never auto-resolved)."""
+    """Replace the per-source values. Reviewer/approver only; conflicts are detected (never auto-resolved); recorded
+    resolutions survive an update (reopened, with history, if the observations they rest on changed); the change itself
+    is written to the audit log."""
+    from app.core.access import require
     from app.validate import conflicts as cf
+    require(u.role, "set_observations")
+    c = case(case_id)
+    if c.session is None:
+        raise ReviewError("run extraction first so the observation change can be audited")
     obs = []
     for o in body:
         try:
@@ -316,15 +447,29 @@ def set_observations(case_id: str, body: list[Obs], u: User = Depends(user)):
         except Exception:
             v = o.value
         obs.append(cf.Observation(o.field, v, o.source_type, o.doc_id, o.page, label=o.label))
-    c = case(case_id); c.conflicts = cf.detect(obs)
-    return {"conflicts": len(c.conflicts)}
+    old_sigs, new_sigs = {cf.obs_sig(x) for x in c.observations}, {cf.obs_sig(x) for x in obs}
+    c.conflicts, notes = cf.reconcile(c.conflicts, cf.detect(obs + list(c.doc_observations)))   # document-derived observations stay in play
+    c.observations = obs
+    c.session.record_event(AuditEvent(
+        actor=u.name, action="observations_update", timestamp=datetime.now(timezone.utc), role=u.role.value,
+        before=f"{len(old_sigs)} observations", after=f"{len(new_sigs)} observations",
+        reason=f"added {len(new_sigs - old_sigs)}, removed {len(old_sigs - new_sigs)}; open conflicts "
+               f"{sum(1 for k in c.conflicts if not k.resolved)}, resolved {sum(1 for k in c.conflicts if k.resolved)}"
+               + ("; " + "; ".join(notes) if notes else "")))
+    return {"conflicts": len(c.conflicts), "notes": notes}
 
 
 @app.get("/cases/{case_id}/conflicts")
 def get_conflicts(case_id: str, u: User = Depends(user)):
-    return [{"field": k.field, "observations": k.observations, "suggested": k.suggested.doc_id,
-             "resolved": k.resolved, "chosen": k.chosen, "rationale": k.rationale, "reviewer": k.reviewer}
-            for k in case(case_id).conflicts]
+    from app.core.access import MASK, can_view
+    c = case(case_id)
+
+    def vis(o):                       # a value taken from a document the caller may not see is masked
+        d = c.registry.docs.get(o.doc_id)
+        return o if d is None or can_view(u.role, d.confidentiality) else o.__class__(o.field, MASK, o.source_type, o.doc_id, None, label=o.label)
+    return [{"field": k.field, "observations": [vis(o) for o in k.observations], "suggested": k.suggested.doc_id,
+             "resolved": k.resolved, "chosen": vis(k.chosen) if k.chosen else None, "rationale": k.rationale, "reviewer": k.reviewer,
+             "history": k.history} for k in c.conflicts]
 
 
 class Resolution(BaseModel):
@@ -347,6 +492,13 @@ def resolve_conflict(case_id: str, field: str, body: Resolution, u: User = Depen
     except (ValueError, IndexError) as e:
         raise ReviewError(str(e))
     c.session.record_event(ev)
+    # A cross-document disagreement leaves the field without a value. The reviewer's choice becomes the field's
+    # (corrected) value, cited to the chosen document and page, through the normal correction path and audit trail.
+    fld = next((f for f in c.fields if f.name == field), None)
+    if fld is not None and fld.status.value == "conflict" and any(x.get("source") == "document" for x in fld.candidates):
+        o = k.chosen
+        c.session.correct(field, o.value, u.name, u.role, f"conflict resolved: {body.rationale.strip()}",
+                          citation=dict(doc_id=o.doc_id, page=o.page, excerpt=f"{o.source_type}: {o.value}", verified=True))
     return ev
 
 

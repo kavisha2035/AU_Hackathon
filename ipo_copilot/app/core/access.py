@@ -6,7 +6,7 @@ CLEARANCE = {R.ANALYST: {C.PUBLIC}, R.REVIEWER: {C.PUBLIC, C.INTERNAL}, R.APPROV
 PERMS = {
     "comment": {R.ANALYST, R.REVIEWER, R.APPROVER},
     "accept": {R.REVIEWER, R.APPROVER}, "correct": {R.REVIEWER, R.APPROVER},
-    "resolve_conflict": {R.REVIEWER, R.APPROVER}, "enter_scenario": {R.REVIEWER, R.APPROVER},
+    "resolve_conflict": {R.REVIEWER, R.APPROVER}, "set_observations": {R.REVIEWER, R.APPROVER}, "enter_scenario": {R.REVIEWER, R.APPROVER},
     "approve": {R.APPROVER}, "acknowledge_citation": {R.REVIEWER, R.APPROVER}, "export_audit": {R.REVIEWER, R.APPROVER},
 }
 MASK = "***MASKED***"

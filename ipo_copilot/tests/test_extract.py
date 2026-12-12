@@ -64,4 +64,4 @@ def test_missing_never_fabricated_and_llm_blocked_for_internal():
 
 
 def test_config_loads():
-    assert all("rhp_section" in f for f in load_fields())
+    assert all("rhp_section" in f or f.get("sources") for f in load_fields())

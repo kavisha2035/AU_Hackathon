@@ -20,11 +20,13 @@ def build_report(fields: list[ExtractedField], conflicts: list[Conflict], reg: R
                              detail="not found; left empty", status="open"))
         elif f.status == V.LOW_CONFIDENCE:
             rows.append(dict(category="low_confidence", item=f.name, severity="medium",
-                             detail=f"conf {f.confidence:.2f}; {f.doc_id} p{f.page}; check page image", status="open"))
+                             detail=f"conf {f.confidence:.2f}; {f.doc_id} p{f.page}; " + (f"UNIT: {f.unit_note}" if f.unit_note and "confirm the unit" in f.unit_note else "check page image"), status="open"))
         elif f.status == V.CORRECTED and f.confidence < 0.5:
             rows.append(dict(category="unverified_citation", item=f.name, severity="high",   # blocks approval
                              detail=f"reviewer-cited {f.doc_id} p{f.page}: value not found on that page",
                              status=f"acknowledged by {f.citation_ack}" if f.citation_ack else "open"))
+        elif f.status == V.CONFLICT and any(c.field == f.name for c in conflicts):
+            continue            # a cross-document disagreement is reported once, as the reviewable conflict below
         elif f.status == V.CONFLICT:
             rows.append(dict(category="extraction_mismatch", item=f.name, severity="high",
                              detail="table parser vs LLM: " + "; ".join(f"{c['source']}={c['value']}" for c in f.candidates),

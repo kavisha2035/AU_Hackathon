@@ -1,6 +1,9 @@
 # Tonbo RHP-only gold set, imported from Tonbo_IPO_Gold_Dataset_Mapped_Fields.xlsx then completed by hand.
 # `page` = PDF page (the RHP's printed page number + 5). Pages were verified by searching the RHP for each value:
 #   PAT values are on PDF p94 (printed 89), the pledge sentence on PDF p119 (printed 114); the workbook cited printed 88 / 113.
+# Entries with `reviewed: false` / `labelled_by: ai_from_rhp_text` were hand-transcribed by the AI assistant from the RHP
+# summary financials (PDF pp92-96) and cover/capital pages. They are scored separately and are NOT part of the headline
+# human-labelled score until a person reviews them and removes `reviewed: false`.
 fields:
   price_band_upper:
     value: null
@@ -14,8 +17,8 @@ fields:
     page: 142
   post_issue_shares:
     value: 57282100
-    source_note: Capital Structure table, issued/subscribed/paid-up share capital
-      after offer
+    source_note: Capital Structure table, issued/subscribed/paid-up share capital after
+      offer
     page: 111
   restated_pat_fy24:
     value: 685.43
@@ -46,3 +49,1007 @@ fields:
     - encumbered
     source_note: Promoter shareholding disclosure; printed RHP p.113
     page: 119
+  revenue_from_operations_fy24:
+    value: 4281.89
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  revenue_from_operations_fy25:
+    value: 4690.8
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  revenue_from_operations_fy26:
+    value: 3626.48
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_income_fy24:
+    value: 37.07
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_income_fy25:
+    value: 53.1
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_income_fy26:
+    value: 72.91
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_income_fy24:
+    value: 4318.96
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_income_fy25:
+    value: 4743.9
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_income_fy26:
+    value: 3699.39
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cost_of_materials_consumed_fy24:
+    value: 2132.75
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cost_of_materials_consumed_fy25:
+    value: 2153.09
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cost_of_materials_consumed_fy26:
+    value: 1655.54
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  changes_in_inventories_of_finished_goods_fy24:
+    value: 66.55
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  changes_in_inventories_of_finished_goods_fy25:
+    value: -106.98
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  changes_in_inventories_of_finished_goods_fy26:
+    value: 119.69
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  employee_benefits_expense_fy24:
+    value: 130.55
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  employee_benefits_expense_fy25:
+    value: 444.35
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  employee_benefits_expense_fy26:
+    value: 495.83
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  finance_costs_fy24:
+    value: 76.81
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  finance_costs_fy25:
+    value: 177.42
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  finance_costs_fy26:
+    value: 106.16
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  depreciation_and_amortisation_fy24:
+    value: 133.95
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  depreciation_and_amortisation_fy25:
+    value: 265.91
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  depreciation_and_amortisation_fy26:
+    value: 313.35
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_expenses_fy24:
+    value: 828.8
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_expenses_fy25:
+    value: 809.7
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_expenses_fy26:
+    value: 309.24
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_expenses_fy24:
+    value: 3369.41
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_expenses_fy25:
+    value: 3743.49
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_expenses_fy26:
+    value: 2999.8
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  profit_before_exceptional_items_and_tax_fy24:
+    value: 949.55
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  profit_before_exceptional_items_and_tax_fy25:
+    value: 1000.41
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  profit_before_exceptional_items_and_tax_fy26:
+    value: 699.59
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  exceptional_items_fy24:
+    value: 4.05
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  exceptional_items_fy25:
+    value: 7.76
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  exceptional_items_fy26:
+    value: null
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+    note: RHP prints '-' (nil); the system must report MISSING, not 0
+  restated_profit_before_tax_fy24:
+    value: 945.5
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  restated_profit_before_tax_fy25:
+    value: 992.65
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  restated_profit_before_tax_fy26:
+    value: 699.59
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  current_tax_fy24:
+    value: 211.5
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  current_tax_fy25:
+    value: 218.5
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  current_tax_fy26:
+    value: 170.62
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  mat_credit_fy24:
+    value: 15.02
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  mat_credit_fy25:
+    value: null
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+    note: RHP prints '-' (nil); the system must report MISSING, not 0
+  mat_credit_fy26:
+    value: null
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+    note: RHP prints '-' (nil); the system must report MISSING, not 0
+  deferred_tax_fy24:
+    value: 33.55
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  deferred_tax_fy25:
+    value: 46.58
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  deferred_tax_fy26:
+    value: 20.16
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_other_comprehensive_income_fy24:
+    value: 1.01
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_other_comprehensive_income_fy25:
+    value: 0.08
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_other_comprehensive_income_fy26:
+    value: 0.22
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_comprehensive_income_fy24:
+    value: 686.45
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_comprehensive_income_fy25:
+    value: 727.65
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_comprehensive_income_fy26:
+    value: 509.02
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  basic_eps_fy24:
+    value: 62.61
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  basic_eps_fy25:
+    value: 13.38
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  basic_eps_fy26:
+    value: 9.19
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  diluted_eps_fy24:
+    value: 13.63
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  diluted_eps_fy25:
+    value: 12.7
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  diluted_eps_fy26:
+    value: 8.88
+    page: 94
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  property_plant_and_equipment_fy24:
+    value: 47.87
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  property_plant_and_equipment_fy25:
+    value: 244.84
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  property_plant_and_equipment_fy26:
+    value: 248.03
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  right_of_use_assets_fy24:
+    value: 85.76
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  right_of_use_assets_fy25:
+    value: 90.68
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  right_of_use_assets_fy26:
+    value: 75.74
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  intangible_assets_fy24:
+    value: 1838.81
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  intangible_assets_fy25:
+    value: 1651.92
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  intangible_assets_fy26:
+    value: 1627.01
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  capital_work_in_progress_fy24:
+    value: null
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+    note: RHP prints '-' (nil); the system must report MISSING, not 0
+  capital_work_in_progress_fy25:
+    value: 7.21
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  capital_work_in_progress_fy26:
+    value: 123.96
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_non_current_assets_fy24:
+    value: 1.05
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_non_current_assets_fy25:
+    value: 17.98
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_non_current_assets_fy26:
+    value: 28.8
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_non_current_assets_fy24:
+    value: 2115.6
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_non_current_assets_fy25:
+    value: 2805.63
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_non_current_assets_fy26:
+    value: 2709.46
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  inventories_fy24:
+    value: 1116.86
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  inventories_fy25:
+    value: 1111.44
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  inventories_fy26:
+    value: 2194.85
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  trade_receivables_fy24:
+    value: 936.43
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  trade_receivables_fy25:
+    value: 2103.12
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  trade_receivables_fy26:
+    value: 2116.63
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_and_bank_balances_fy24:
+    value: 856.74
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_and_bank_balances_fy25:
+    value: 1009.72
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_and_bank_balances_fy26:
+    value: 161.79
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_bank_balances_fy24:
+    value: 299.99
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_bank_balances_fy25:
+    value: 9.52
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_bank_balances_fy26:
+    value: 224.53
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  loans_current_fy24:
+    value: 5.45
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  loans_current_fy25:
+    value: 4.34
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  loans_current_fy26:
+    value: 7.26
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_current_assets_fy24:
+    value: 409.34
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_current_assets_fy25:
+    value: 214.31
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_current_assets_fy26:
+    value: 331.25
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_current_assets_fy24:
+    value: 3631.21
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_current_assets_fy25:
+    value: 4457.95
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_current_assets_fy26:
+    value: 5115.52
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_assets_fy24:
+    value: 5746.81
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_assets_fy25:
+    value: 7263.58
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_assets_fy26:
+    value: 7824.98
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  equity_share_capital_fy24:
+    value: 2.99
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  equity_share_capital_fy25:
+    value: 7.33
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  equity_share_capital_fy26:
+    value: 114.56
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_equity_fy24:
+    value: 1689.87
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_equity_fy25:
+    value: 4894.05
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_equity_fy26:
+    value: 5417.03
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_equity_fy24:
+    value: 2301.3
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_equity_fy25:
+    value: 4901.38
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_equity_fy26:
+    value: 5531.59
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  long_term_borrowings_fy24:
+    value: 152.72
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  long_term_borrowings_fy25:
+    value: null
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+    note: RHP prints '-' (nil); the system must report MISSING, not 0
+  long_term_borrowings_fy26:
+    value: null
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+    note: RHP prints '-' (nil); the system must report MISSING, not 0
+  long_term_lease_liabilities_fy24:
+    value: 83.75
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  long_term_lease_liabilities_fy25:
+    value: 87.83
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  long_term_lease_liabilities_fy26:
+    value: 68.54
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  deferred_tax_liabilities_net_fy24:
+    value: 33.89
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  deferred_tax_liabilities_net_fy25:
+    value: 80.47
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  deferred_tax_liabilities_net_fy26:
+    value: 99.97
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  non_current_provisions_fy24:
+    value: 301.08
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  non_current_provisions_fy25:
+    value: 338.79
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  non_current_provisions_fy26:
+    value: 187.7
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_non_current_liabilities_fy24:
+    value: 571.44
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_non_current_liabilities_fy25:
+    value: 507.09
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_non_current_liabilities_fy26:
+    value: 356.21
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  short_term_borrowings_fy24:
+    value: 810.86
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  short_term_borrowings_fy25:
+    value: 781.35
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  short_term_borrowings_fy26:
+    value: 1160.64
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  short_term_lease_liabilities_fy24:
+    value: 7.03
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  short_term_lease_liabilities_fy25:
+    value: 11.33
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  short_term_lease_liabilities_fy26:
+    value: 18.5
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  trade_payables_msme_fy24:
+    value: 29.59
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  trade_payables_msme_fy25:
+    value: 22.74
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  trade_payables_msme_fy26:
+    value: 61.06
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  trade_payables_others_fy24:
+    value: 173.86
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  trade_payables_others_fy25:
+    value: 188.71
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  trade_payables_others_fy26:
+    value: 273.37
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  short_term_provisions_fy24:
+    value: 162.66
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  short_term_provisions_fy25:
+    value: 139.77
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  short_term_provisions_fy26:
+    value: 185.53
+    page: 92
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_current_liabilities_fy24:
+    value: 1688.57
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_current_liabilities_fy25:
+    value: 710.31
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  other_current_liabilities_fy26:
+    value: 237.18
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_current_liabilities_fy24:
+    value: 2874.07
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_current_liabilities_fy25:
+    value: 1855.11
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_current_liabilities_fy26:
+    value: 1937.18
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_liabilities_fy24:
+    value: 3445.51
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_liabilities_fy25:
+    value: 2362.2
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_liabilities_fy26:
+    value: 2293.39
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_equity_and_liabilities_fy24:
+    value: 5746.81
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_equity_and_liabilities_fy25:
+    value: 7263.58
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  total_equity_and_liabilities_fy26:
+    value: 7824.98
+    page: 93
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  operating_profit_before_working_capital_changes_fy24:
+    value: 1093.78
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  operating_profit_before_working_capital_changes_fy25:
+    value: 1445.36
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  operating_profit_before_working_capital_changes_fy26:
+    value: 1108.2
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_generated_from_operating_activities_fy24:
+    value: 837.28
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_generated_from_operating_activities_fy25:
+    value: -1029.03
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_generated_from_operating_activities_fy26:
+    value: -480.16
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  income_taxes_paid_net_fy24:
+    value: -53.95
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  income_taxes_paid_net_fy25:
+    value: -332.17
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  income_taxes_paid_net_fy26:
+    value: -152.0
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_cash_from_operating_activities_fy24:
+    value: 783.33
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_cash_from_operating_activities_fy25:
+    value: -1361.19
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_cash_from_operating_activities_fy26:
+    value: -632.16
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  payments_for_purchase_of_ppe_fy24:
+    value: -26.85
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  payments_for_purchase_of_ppe_fy25:
+    value: -216.1
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  payments_for_purchase_of_ppe_fy26:
+    value: -47.88
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  interest_received_fy24:
+    value: 33.39
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  interest_received_fy25:
+    value: 41.3
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  interest_received_fy26:
+    value: 70.8
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_cash_from_investing_activities_fy24:
+    value: -1901.66
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_cash_from_investing_activities_fy25:
+    value: -246.86
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_cash_from_investing_activities_fy26:
+    value: -322.65
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_cash_from_financing_activities_fy24:
+    value: 1878.06
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_cash_from_financing_activities_fy25:
+    value: 1470.56
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_cash_from_financing_activities_fy26:
+    value: 321.9
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_increase_in_cash_and_equivalents_fy24:
+    value: 759.73
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_increase_in_cash_and_equivalents_fy25:
+    value: -137.49
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  net_increase_in_cash_and_equivalents_fy26:
+    value: -632.91
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_equivalents_at_beginning_fy24:
+    value: 397.0
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_equivalents_at_beginning_fy25:
+    value: 1156.73
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_equivalents_at_beginning_fy26:
+    value: 1019.24
+    page: 95
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_equivalents_at_end_fy24:
+    value: 1156.73
+    page: 96
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_equivalents_at_end_fy25:
+    value: 1019.24
+    page: 96
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cash_equivalents_at_end_fy26:
+    value: 386.32
+    page: 96
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  company_name:
+    value: TONBO IMAGING INDIA LIMITED
+    page: 1
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  rhp_date:
+    value: October 10, 2026
+    page: 1
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  issue_type:
+    value: 100% Book Built Offer
+    page: 1
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  cin:
+    value: U26700KA2003PLC033043
+    page: 1
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  face_value_per_share:
+    value: 2
+    page: 2
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  offer_for_sale_shares:
+    value: 12174046
+    page: 111
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  employee_reservation_shares:
+    value: 14000
+    page: 111
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  authorised_equity_shares:
+    value: 57487500
+    page: 111
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  pre_offer_shares:
+    value: 57282100
+    page: 111
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  securities_premium_before_offer:
+    value: 3240883137.0
+    page: 111
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  promoters_shares_pre_offer:
+    value: 9982600
+    page: 124
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  promoters_percent_pre_offer:
+    value: 17.43
+    page: 124
+    reviewed: false
+    labelled_by: ai_from_rhp_text
+  registered_office:
+    value: Chikkayellappa Tower-II
+    contains:
+    - Chikkayellappa Tower-II
+    - Bengaluru 560 034
+    page: 3
+    reviewed: false
+    labelled_by: ai_from_rhp_text

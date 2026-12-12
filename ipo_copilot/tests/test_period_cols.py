@@ -48,6 +48,6 @@ def test_explicit_col_still_wins_and_empty_cell_is_not_a_hit():
 def test_extract_field_uses_header_column_and_verifies():
     spec = {"name": "restated_pat_fy25", "critical": True, "type": "number", "unit": "INR_mn", "period": "FY25",
             "rhp_section": "Restated Financial Information", "aliases": ALI}
-    text = "Profit for the year (120) 85 310 FY 2024 FY 2025"
+    text = "(in ₹ million) Profit for the year (120) 85 310 FY 2024 FY 2025"
     r = extract_field(spec, "rhp-001", {7: pg(T, text)}, [Section("Restated Financial Information", 7, 7)], None, True)
     assert r.value == D(85) and r.status == V.VERIFIED and r.page == 7

@@ -56,9 +56,11 @@ def extraction_accuracy(gold: dict[str, dict], fields: list[ExtractedField]) -> 
 
     Gold entry keys: value (null = expected missing), status ("not_applicable" = the document says the item
     does not apply), contains (text fields: phrases that must all appear, case-insensitive), page (reported,
-    never scored), provisional (label not yet verified against the document: shown but excluded from the score)."""
+    never scored), provisional (label not yet verified against the document: shown but excluded from the score),
+    reviewed (default true; `reviewed: false` = label read from the RHP by the AI assistant and not yet checked by a human:
+    it is scored and reported separately and never counts toward the headline human-labelled score)."""
     F = {f.name: f for f in fields}
-    rows, ok, n = [], 0, 0
+    rows, ok, n, uok, un = [], 0, 0, 0, 0
     for name, g in gold.items():
         f = F.get(name)
         exp = g.get("value")
@@ -74,13 +76,16 @@ def extraction_accuracy(gold: dict[str, dict], fields: list[ExtractedField]) -> 
             else:
                 match = got is not None and _same(exp, got)
         prov = bool(g.get("provisional"))
-        if not prov:
+        reviewed = g.get("reviewed", True)
+        if not prov and reviewed:
             n += 1; ok += match
+        elif not prov:
+            un += 1; uok += match
         rows.append(dict(field=name, expected=exp, got=got, match=match, status=f.status.value if f else "absent",
-                         provisional=prov, page_expected=g.get("page"), page_got=f.page if f else None,
+                         provisional=prov, reviewed=reviewed, page_expected=g.get("page"), page_got=f.page if f else None,
                          page_match=(g.get("page") is None or (f is not None and f.page == g.get("page")))))
     excluded = [r["field"] for r in rows if r["provisional"]]
-    detail = f"{ok}/{n} gold fields matched" + (f"; {len(excluded)} provisional label(s) excluded: {', '.join(excluded)}" if excluded else "")
+    detail = f"{ok}/{n} gold fields matched" + (f"; plus {uok}/{un} AI-labelled (not yet human-reviewed) labels matched, reported separately" if un else "") + (f"; {len(excluded)} provisional label(s) excluded: {', '.join(excluded)}" if excluded else "")
     return _res("extraction_accuracy", ok / n * 100 if n else None, detail, rows)
 
 

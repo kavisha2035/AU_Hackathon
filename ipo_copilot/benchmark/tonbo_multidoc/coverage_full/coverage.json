@@ -1,0 +1,4373 @@
+{
+ "summary": {
+  "issuer": {
+   "fields": 11,
+   "EXTRACTED": 11,
+   "LOW_CONFIDENCE": 0,
+   "CONFLICT": 0,
+   "MISSING": 0,
+   "NOT_APPLICABLE": 0,
+   "not_implemented_concepts": 4
+  },
+  "issue": {
+   "fields": 30,
+   "EXTRACTED": 28,
+   "LOW_CONFIDENCE": 0,
+   "CONFLICT": 0,
+   "MISSING": 1,
+   "NOT_APPLICABLE": 1,
+   "not_implemented_concepts": 2
+  },
+  "financial": {
+   "fields": 201,
+   "EXTRACTED": 195,
+   "LOW_CONFIDENCE": 0,
+   "CONFLICT": 0,
+   "MISSING": 6,
+   "NOT_APPLICABLE": 0,
+   "not_implemented_concepts": 3
+  },
+  "valuation": {
+   "fields": 10,
+   "EXTRACTED": 10,
+   "LOW_CONFIDENCE": 0,
+   "CONFLICT": 0,
+   "MISSING": 0,
+   "NOT_APPLICABLE": 0,
+   "not_implemented_concepts": 2
+  },
+  "market": {
+   "fields": 2,
+   "EXTRACTED": 2,
+   "LOW_CONFIDENCE": 0,
+   "CONFLICT": 0,
+   "MISSING": 0,
+   "NOT_APPLICABLE": 0,
+   "not_implemented_concepts": 2
+  },
+  "risk": {
+   "fields": 6,
+   "EXTRACTED": 6,
+   "LOW_CONFIDENCE": 0,
+   "CONFLICT": 0,
+   "MISSING": 0,
+   "NOT_APPLICABLE": 0,
+   "not_implemented_concepts": 3
+  },
+  "objects_of_issue": {
+   "fields": 2,
+   "EXTRACTED": 1,
+   "LOW_CONFIDENCE": 0,
+   "CONFLICT": 0,
+   "MISSING": 0,
+   "NOT_APPLICABLE": 1,
+   "not_implemented_concepts": 1
+  },
+  "anchor": {
+   "fields": 12,
+   "EXTRACTED": 12,
+   "LOW_CONFIDENCE": 0,
+   "CONFLICT": 0,
+   "MISSING": 0,
+   "NOT_APPLICABLE": 0,
+   "not_implemented_concepts": 2
+  }
+ },
+ "rows": [
+  {
+   "category": "issuer",
+   "concept": "Company name",
+   "field": "company_name",
+   "sources": [
+    "rhp: Cover and front matter"
+   ],
+   "status": "EXTRACTED",
+   "value": "TONBO IMAGING INDIA LIMITED",
+   "unit": null,
+   "doc": "rhp-001",
+   "page": 1,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issuer",
+   "concept": "Corporate identity number",
+   "field": "cin",
+   "sources": [
+    "rhp: Cover and front matter"
+   ],
+   "status": "EXTRACTED",
+   "value": "U26700KA2003PLC033043",
+   "unit": null,
+   "doc": "rhp-001",
+   "page": 1,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issuer",
+   "concept": "Registered office",
+   "field": "registered_office",
+   "sources": [
+    "rhp: Cover and front matter"
+   ],
+   "status": "EXTRACTED",
+   "value": "No.3 Chikkayellappa Tower-II, 1st C Main, Sarjapur Main Road, Jakkasandra Extension, Chikkayellappa Industrial Layout, Bengaluru 560 034, Karnataka, India",
+   "unit": null,
+   "doc": "rhp-001",
+   "page": 3,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issuer",
+   "concept": "Corporate office",
+   "field": "corporate_office",
+   "sources": [
+    "rhp: Cover and front matter",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "No. 235, 18th Main, 6th Block, Koramangala, Bengaluru Urban, Bengaluru 560 095, Karnataka, India",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 3,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issuer",
+   "concept": "Date of incorporation",
+   "field": "date_of_incorporation",
+   "sources": [
+    "rhp: Cover and front matter",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "2003-12-18",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 3,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issuer",
+   "concept": "Compliance officer",
+   "field": "compliance_officer",
+   "sources": [
+    "rhp: Cover and front matter",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "Ankita Agarwalla",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 3,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issuer",
+   "concept": "Contact e-mail and website",
+   "field": "issuer_email",
+   "sources": [
+    "rhp: Cover and front matter",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "compliance@tonboimaging.com",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 3,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issuer",
+   "concept": "Contact e-mail and website",
+   "field": "issuer_website",
+   "sources": [
+    "rhp: Cover and front matter",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "www.tonboimaging.com",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 3,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issuer",
+   "concept": "Promoters",
+   "field": "promoters_names",
+   "sources": [
+    "rhp: Cover and front matter",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "ANKIT KUMAR, ARVIND KONDANGI LAKSHMIKUMAR AND CECILIA D’SOUZA",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 1,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issuer",
+   "concept": "Statutory auditor",
+   "field": "statutory_auditor",
+   "sources": [
+    "rhp: Definitions and Abbreviations",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "Kalyanasundaram & Associates",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 7,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issuer",
+   "concept": "Registrar to the offer",
+   "field": "registrar_to_offer",
+   "sources": [
+    "rhp: Cover and front matter",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "KFin Technologies Limited",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 2,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Offer document date",
+   "field": "rhp_date",
+   "sources": [
+    "rhp: Cover and front matter"
+   ],
+   "status": "EXTRACTED",
+   "value": "October 10, 2026",
+   "unit": null,
+   "doc": "rhp-001",
+   "page": 1,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Issue type and eligibility",
+   "field": "issue_type",
+   "sources": [
+    "rhp: Cover and front matter"
+   ],
+   "status": "EXTRACTED",
+   "value": "100% Book Built Offer",
+   "unit": null,
+   "doc": "rhp-001",
+   "page": 1,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Issue type and eligibility",
+   "field": "eligibility_regulation",
+   "sources": [
+    "rhp: Cover and front matter",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "Regulation 6(1)",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 1,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Price band",
+   "field": "price_band_lower",
+   "sources": [
+    "rhp: Terms of the Offer, The Offer, Basic Terms of the Offer",
+    "basis_for_offer_price",
+    "price_band_ad",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "665",
+   "unit": "INR",
+   "doc": "prospectus-001",
+   "page": 11,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Price band",
+   "field": "price_band_upper",
+   "sources": [
+    "rhp: Terms of the Offer, The Offer, Basic Terms of the Offer",
+    "basis_for_offer_price",
+    "price_band_ad",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "700",
+   "unit": "INR",
+   "doc": "prospectus-001",
+   "page": 9,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Offer price",
+   "field": "offer_price",
+   "sources": [
+    "post_offer_report",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "700",
+   "unit": "INR",
+   "doc": "prospectus-001",
+   "page": 9,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Offer price",
+   "field": "premium_per_share",
+   "sources": [
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "698.00",
+   "unit": "INR",
+   "doc": "prospectus-001",
+   "page": 3,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Fresh issue size",
+   "field": "fresh_issue_size",
+   "sources": [
+    "rhp: Objects of the Offer, The Offer"
+   ],
+   "status": "NOT_APPLICABLE",
+   "value": null,
+   "unit": "INR_cr",
+   "doc": "rhp-001",
+   "page": 142,
+   "confidence": 0.8,
+   "note": "ng Utilisation of Funds Since the Offer is an Offer for Sale and our Company will not receive any proceeds from the Offer, our Company i"
+  },
+  {
+   "category": "issue",
+   "concept": "Offer for sale and total offer size",
+   "field": "offer_for_sale_shares",
+   "sources": [
+    "rhp: Capital Structure"
+   ],
+   "status": "EXTRACTED",
+   "value": "12174046",
+   "unit": "shares",
+   "doc": "rhp-001",
+   "page": 111,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Offer for sale and total offer size",
+   "field": "offer_size_inr_mn",
+   "sources": [
+    "post_offer_report",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "8520.92",
+   "unit": "INR_mn",
+   "doc": "prospectus-001",
+   "page": 110,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Net offer and category portions",
+   "field": "net_offer_shares",
+   "sources": [
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "12160046",
+   "unit": "shares",
+   "doc": "prospectus-001",
+   "page": 88,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Net offer and category portions",
+   "field": "qib_portion_shares",
+   "sources": [
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "6080022",
+   "unit": "shares",
+   "doc": "prospectus-001",
+   "page": 88,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Net offer and category portions",
+   "field": "nii_portion_shares",
+   "sources": [
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "1824007",
+   "unit": "shares",
+   "doc": "prospectus-001",
+   "page": 88,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Net offer and category portions",
+   "field": "retail_portion_shares",
+   "sources": [
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "4256017",
+   "unit": "shares",
+   "doc": "prospectus-001",
+   "page": 88,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Employee reservation and discount",
+   "field": "employee_reservation_shares",
+   "sources": [
+    "rhp: Capital Structure"
+   ],
+   "status": "EXTRACTED",
+   "value": "14000",
+   "unit": "shares",
+   "doc": "rhp-001",
+   "page": 111,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Employee reservation and discount",
+   "field": "employee_discount_per_share",
+   "sources": [
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "65.00",
+   "unit": "INR",
+   "doc": "prospectus-001",
+   "page": 2,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Face value",
+   "field": "face_value_per_share",
+   "sources": [
+    "rhp: Cover and front matter"
+   ],
+   "status": "EXTRACTED",
+   "value": "2",
+   "unit": "INR",
+   "doc": "rhp-001",
+   "page": 2,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Lot size",
+   "field": "bid_lot_size",
+   "sources": [
+    "rhp: Definitions and Abbreviations",
+    "price_band_ad",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "21",
+   "unit": "shares",
+   "doc": "prospectus-001",
+   "page": 9,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Bid / offer dates",
+   "field": "bid_open_date",
+   "sources": [
+    "price_band_ad",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "2026-10-15",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 2,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Bid / offer dates",
+   "field": "bid_close_date",
+   "sources": [
+    "price_band_ad",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "2026-10-19",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 2,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Listing date",
+   "field": "listing_date",
+   "sources": [
+    "basis_of_allotment",
+    "post_offer_report"
+   ],
+   "status": "EXTRACTED",
+   "value": "2026-10-23",
+   "unit": null,
+   "doc": "basis_of_allotment-001",
+   "page": 1,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Subscription",
+   "field": "subscription_times",
+   "sources": [
+    "post_offer_report"
+   ],
+   "status": "EXTRACTED",
+   "value": "94.92",
+   "unit": "times",
+   "doc": "post_offer_report-001",
+   "page": 1,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Share capital before and after the offer",
+   "field": "authorised_equity_shares",
+   "sources": [
+    "rhp: Capital Structure"
+   ],
+   "status": "EXTRACTED",
+   "value": "57487500",
+   "unit": "shares",
+   "doc": "rhp-001",
+   "page": 111,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Share capital before and after the offer",
+   "field": "pre_offer_shares",
+   "sources": [
+    "rhp: Capital Structure"
+   ],
+   "status": "EXTRACTED",
+   "value": "57282100",
+   "unit": "shares",
+   "doc": "rhp-001",
+   "page": 111,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Share capital before and after the offer",
+   "field": "post_issue_shares",
+   "sources": [
+    "rhp: Capital Structure"
+   ],
+   "status": "EXTRACTED",
+   "value": "57282100",
+   "unit": "shares",
+   "doc": "rhp-001",
+   "page": 111,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Share capital before and after the offer",
+   "field": "securities_premium_before_offer",
+   "sources": [
+    "rhp: Capital Structure"
+   ],
+   "status": "EXTRACTED",
+   "value": "3240883137.00",
+   "unit": "INR",
+   "doc": "rhp-001",
+   "page": 111,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Promoter and public shareholding",
+   "field": "promoters_shares_pre_offer",
+   "sources": [
+    "rhp: Capital Structure"
+   ],
+   "status": "EXTRACTED",
+   "value": "9982600",
+   "unit": "shares",
+   "doc": "rhp-001",
+   "page": 124,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Promoter and public shareholding",
+   "field": "promoters_percent_pre_offer",
+   "sources": [
+    "rhp: Capital Structure"
+   ],
+   "status": "EXTRACTED",
+   "value": "17.43",
+   "unit": "percent",
+   "doc": "rhp-001",
+   "page": 124,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "issue",
+   "concept": "Promoter and public shareholding",
+   "field": "public_shareholding_post_issue",
+   "sources": [
+    "rhp: Capital Structure"
+   ],
+   "status": "MISSING",
+   "value": null,
+   "unit": "shares",
+   "doc": "rhp-001",
+   "page": null,
+   "confidence": 0.0,
+   "note": ""
+  },
+  {
+   "category": "issue",
+   "concept": "Promoter and public shareholding",
+   "field": "qib_holding_on_allotment_pct",
+   "sources": [
+    "post_offer_report"
+   ],
+   "status": "EXTRACTED",
+   "value": "20.18",
+   "unit": "percent",
+   "doc": "post_offer_report-001",
+   "page": 1,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "revenue_from_operations_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "4281.89",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "revenue_from_operations_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "4690.80",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "revenue_from_operations_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "3626.48",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "other_income_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "37.07",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "other_income_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "53.10",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "other_income_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "72.91",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_income_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "4318.96",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_income_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "4743.90",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_income_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "3699.39",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "cost_of_materials_consumed_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2132.75",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "cost_of_materials_consumed_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2153.09",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "cost_of_materials_consumed_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1655.54",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "changes_in_inventories_of_finished_goods_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "66.55",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "changes_in_inventories_of_finished_goods_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-106.98",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "changes_in_inventories_of_finished_goods_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "119.69",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "employee_benefits_expense_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "130.55",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "employee_benefits_expense_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "444.35",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "employee_benefits_expense_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "495.83",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "finance_costs_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "76.81",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "finance_costs_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "177.42",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "finance_costs_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "106.16",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "depreciation_and_amortisation_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "133.95",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "depreciation_and_amortisation_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "265.91",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "depreciation_and_amortisation_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "313.35",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "other_expenses_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "828.80",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "other_expenses_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "809.70",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "other_expenses_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "309.24",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_expenses_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "3369.41",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_expenses_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "3743.49",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_expenses_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2999.80",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "profit_before_exceptional_items_and_tax_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "949.55",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "profit_before_exceptional_items_and_tax_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1000.41",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "profit_before_exceptional_items_and_tax_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "699.59",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "exceptional_items_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "4.05",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "exceptional_items_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "7.76",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "exceptional_items_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "MISSING",
+   "value": null,
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": null,
+   "confidence": 0.0,
+   "note": ""
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "restated_profit_before_tax_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "945.50",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "restated_profit_before_tax_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "992.65",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "restated_profit_before_tax_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "699.59",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "current_tax_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "211.50",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "current_tax_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "218.50",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "current_tax_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "170.62",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "mat_credit_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "15.02",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "mat_credit_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "MISSING",
+   "value": null,
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": null,
+   "confidence": 0.0,
+   "note": ""
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "mat_credit_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "MISSING",
+   "value": null,
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": null,
+   "confidence": 0.0,
+   "note": ""
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "deferred_tax_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "33.55",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "deferred_tax_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "46.58",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "deferred_tax_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "20.16",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_other_comprehensive_income_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1.01",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_other_comprehensive_income_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "0.08",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_other_comprehensive_income_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "0.22",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_comprehensive_income_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "686.45",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_comprehensive_income_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "727.65",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit and loss lines",
+   "field": "total_comprehensive_income_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "509.02",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit after tax",
+   "field": "restated_pat_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "685.43",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit after tax",
+   "field": "restated_pat_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "727.57",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated profit after tax",
+   "field": "restated_pat_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "508.80",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "property_plant_and_equipment_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "47.87",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "property_plant_and_equipment_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "244.84",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "property_plant_and_equipment_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "248.03",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "right_of_use_assets_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "85.76",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "right_of_use_assets_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "90.68",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "right_of_use_assets_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "75.74",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "intangible_assets_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1838.81",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "intangible_assets_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1651.92",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "intangible_assets_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1627.01",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "capital_work_in_progress_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "MISSING",
+   "value": null,
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": null,
+   "confidence": 0.0,
+   "note": ""
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "capital_work_in_progress_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "7.21",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "capital_work_in_progress_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "123.96",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_non_current_assets_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1.05",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_non_current_assets_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "17.98",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_non_current_assets_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "28.80",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_non_current_assets_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2115.60",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_non_current_assets_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2805.63",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_non_current_assets_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2709.46",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "inventories_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1116.86",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "inventories_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1111.44",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "inventories_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2194.85",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "trade_receivables_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "936.43",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "trade_receivables_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2103.12",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "trade_receivables_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2116.63",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "cash_and_bank_balances_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "856.74",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "cash_and_bank_balances_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1009.72",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "cash_and_bank_balances_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "161.79",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_bank_balances_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "299.99",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_bank_balances_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "9.52",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_bank_balances_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "224.53",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "loans_current_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "5.45",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "loans_current_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "4.34",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "loans_current_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "7.26",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_current_assets_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "409.34",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_current_assets_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "214.31",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_current_assets_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "331.25",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_current_assets_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "3631.21",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_current_assets_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "4457.95",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_current_assets_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "5115.52",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_assets_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "5746.81",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_assets_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "7263.58",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_assets_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "7824.98",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "equity_share_capital_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2.99",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "equity_share_capital_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "7.33",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "equity_share_capital_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "114.56",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_equity_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1689.87",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_equity_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "4894.05",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_equity_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "5417.03",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_equity_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2301.30",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_equity_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "4901.38",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_equity_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "5531.59",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "long_term_borrowings_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "152.72",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "long_term_borrowings_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "MISSING",
+   "value": null,
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": null,
+   "confidence": 0.0,
+   "note": ""
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "long_term_borrowings_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "MISSING",
+   "value": null,
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": null,
+   "confidence": 0.0,
+   "note": ""
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "long_term_lease_liabilities_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "83.75",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "long_term_lease_liabilities_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "87.83",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "long_term_lease_liabilities_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "68.54",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "deferred_tax_liabilities_net_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "33.89",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "deferred_tax_liabilities_net_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "80.47",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "deferred_tax_liabilities_net_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "99.97",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "non_current_provisions_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "301.08",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "non_current_provisions_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "338.79",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "non_current_provisions_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "187.70",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_non_current_liabilities_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "571.44",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_non_current_liabilities_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "507.09",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_non_current_liabilities_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "356.21",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "short_term_borrowings_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "810.86",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "short_term_borrowings_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "781.35",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "short_term_borrowings_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1160.64",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "short_term_lease_liabilities_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "7.03",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "short_term_lease_liabilities_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "11.33",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "short_term_lease_liabilities_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "18.50",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "trade_payables_msme_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "29.59",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "trade_payables_msme_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "22.74",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "trade_payables_msme_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "61.06",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "trade_payables_others_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "173.86",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "trade_payables_others_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "188.71",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "trade_payables_others_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "273.37",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "short_term_provisions_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "162.66",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "short_term_provisions_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "139.77",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "short_term_provisions_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "185.53",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 92,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_current_liabilities_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1688.57",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_current_liabilities_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "710.31",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "other_current_liabilities_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "237.18",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_current_liabilities_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2874.07",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_current_liabilities_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1855.11",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_current_liabilities_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1937.18",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_liabilities_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "3445.51",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_liabilities_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2362.20",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_liabilities_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2293.39",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_equity_and_liabilities_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "5746.81",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_equity_and_liabilities_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "7263.58",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated balance sheet lines",
+   "field": "total_equity_and_liabilities_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "7824.98",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 93,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "operating_profit_before_working_capital_changes_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1093.78",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "operating_profit_before_working_capital_changes_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1445.36",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "operating_profit_before_working_capital_changes_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1108.20",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "cash_generated_from_operating_activities_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "837.28",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "cash_generated_from_operating_activities_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-1029.03",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "cash_generated_from_operating_activities_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-480.16",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "income_taxes_paid_net_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-53.95",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "income_taxes_paid_net_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-332.17",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "income_taxes_paid_net_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-152.00",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_cash_from_operating_activities_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "783.33",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_cash_from_operating_activities_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-1361.19",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_cash_from_operating_activities_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-632.16",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "payments_for_purchase_of_ppe_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-26.85",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "payments_for_purchase_of_ppe_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-216.10",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "payments_for_purchase_of_ppe_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-47.88",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "interest_received_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "33.39",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "interest_received_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "41.30",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "interest_received_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "70.80",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_cash_from_investing_activities_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-1901.66",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_cash_from_investing_activities_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-246.86",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_cash_from_investing_activities_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-322.65",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_cash_from_financing_activities_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1878.06",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_cash_from_financing_activities_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1470.56",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_cash_from_financing_activities_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "321.90",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_increase_in_cash_and_equivalents_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "759.73",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_increase_in_cash_and_equivalents_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-137.49",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "net_increase_in_cash_and_equivalents_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "-632.91",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "cash_equivalents_at_beginning_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "397.00",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "cash_equivalents_at_beginning_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1156.73",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "cash_equivalents_at_beginning_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1019.24",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 95,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "cash_equivalents_at_end_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1156.73",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 96,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "cash_equivalents_at_end_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1019.24",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 96,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Restated cash-flow lines",
+   "field": "cash_equivalents_at_end_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "386.32",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 96,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Earnings per share",
+   "field": "basic_eps_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "62.61",
+   "unit": "INR",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Earnings per share",
+   "field": "basic_eps_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "13.38",
+   "unit": "INR",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Earnings per share",
+   "field": "basic_eps_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "9.19",
+   "unit": "INR",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Earnings per share",
+   "field": "diluted_eps_fy24",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "13.63",
+   "unit": "INR",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Earnings per share",
+   "field": "diluted_eps_fy25",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "12.70",
+   "unit": "INR",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "Earnings per share",
+   "field": "diluted_eps_fy26",
+   "sources": [
+    "rhp: Summary Financial Information, Restated Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "8.88",
+   "unit": "INR",
+   "doc": "rhp-001",
+   "page": 94,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "ebitda_fy24",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1123.24",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "ebitda_fy25",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1390.64",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "ebitda_fy26",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "1046.18",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "net_worth_fy24",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "2301.30",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "net_worth_fy25",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "4901.38",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "net_worth_fy26",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "5531.59",
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "return_on_net_worth_pct_fy24",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "52.72",
+   "unit": "percent",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "return_on_net_worth_pct_fy25",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "20.20",
+   "unit": "percent",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "return_on_net_worth_pct_fy26",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "9.75",
+   "unit": "percent",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "nav_per_equity_share_fy24",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "45.77",
+   "unit": "INR",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "nav_per_equity_share_fy25",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "85.57",
+   "unit": "INR",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "financial",
+   "concept": "EBITDA",
+   "field": "nav_per_equity_share_fy26",
+   "sources": [
+    "rhp: Other Financial Information"
+   ],
+   "status": "EXTRACTED",
+   "value": "96.57",
+   "unit": "INR",
+   "doc": "rhp-001",
+   "page": 409,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "valuation",
+   "concept": "P/E at floor and cap price (basic and diluted EPS)",
+   "field": "pe_basic_at_floor",
+   "sources": [
+    "rhp: Basis for Offer Price",
+    "basis_for_offer_price",
+    "price_band_ad",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "72.36",
+   "unit": "times",
+   "doc": "prospectus-001",
+   "page": 143,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "valuation",
+   "concept": "P/E at floor and cap price (basic and diluted EPS)",
+   "field": "pe_basic_at_cap",
+   "sources": [
+    "basis_for_offer_price",
+    "price_band_ad",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "76.17",
+   "unit": "times",
+   "doc": "prospectus-001",
+   "page": 143,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "valuation",
+   "concept": "P/E at floor and cap price (basic and diluted EPS)",
+   "field": "pe_diluted_at_floor",
+   "sources": [
+    "basis_for_offer_price",
+    "price_band_ad",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "74.89",
+   "unit": "times",
+   "doc": "prospectus-001",
+   "page": 143,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "valuation",
+   "concept": "P/E at floor and cap price (basic and diluted EPS)",
+   "field": "pe_diluted_at_cap",
+   "sources": [
+    "basis_for_offer_price",
+    "price_band_ad",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "78.83",
+   "unit": "times",
+   "doc": "prospectus-001",
+   "page": 143,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "valuation",
+   "concept": "Industry peer P/E (highest",
+   "field": "industry_pe_highest",
+   "sources": [
+    "basis_for_offer_price",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "117.74",
+   "unit": "times",
+   "doc": "prospectus-001",
+   "page": 143,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "valuation",
+   "concept": "Industry peer P/E (highest",
+   "field": "industry_pe_lowest",
+   "sources": [
+    "basis_for_offer_price",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "45.70",
+   "unit": "times",
+   "doc": "prospectus-001",
+   "page": 143,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "valuation",
+   "concept": "Industry peer P/E (highest",
+   "field": "industry_pe_average",
+   "sources": [
+    "basis_for_offer_price",
+    "price_band_ad",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "81.62",
+   "unit": "times",
+   "doc": "prospectus-001",
+   "page": 143,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "valuation",
+   "concept": "Weighted average return on net worth",
+   "field": "weighted_average_ronw_pct",
+   "sources": [
+    "basis_for_offer_price",
+    "price_band_ad"
+   ],
+   "status": "EXTRACTED",
+   "value": "20.40",
+   "unit": "percent",
+   "doc": "basis_for_offer_price-001",
+   "page": 3,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "valuation",
+   "concept": "Post-offer market capitalisation at floor and cap price",
+   "field": "post_offer_mcap_at_floor_inr_mn",
+   "sources": [
+    "price_band_ad"
+   ],
+   "status": "EXTRACTED",
+   "value": "38092.60",
+   "unit": "INR_mn",
+   "doc": "price_band_ad-001",
+   "page": 1,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "valuation",
+   "concept": "Post-offer market capitalisation at floor and cap price",
+   "field": "post_offer_mcap_at_cap_inr_mn",
+   "sources": [
+    "price_band_ad"
+   ],
+   "status": "EXTRACTED",
+   "value": "40097.47",
+   "unit": "INR_mn",
+   "doc": "price_band_ad-001",
+   "page": 1,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "market",
+   "concept": "Listing exchanges",
+   "field": "listing_exchanges",
+   "sources": [
+    "rhp: Cover and front matter",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "BSE Limited (“BSE”) and National Stock Exchange of India Limited",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 2,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "market",
+   "concept": "Designated stock exchange",
+   "field": "designated_stock_exchange",
+   "sources": [
+    "rhp: Cover and front matter",
+    "basis_of_allotment",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "NSE",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 2,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "risk",
+   "concept": "Promoter shares pledged or encumbered",
+   "field": "promoter_pledge",
+   "sources": [
+    "rhp: Capital Structure"
+   ],
+   "status": "EXTRACTED",
+   "value": "none of the Equity Shares held by our Promoters are pledged or are otherwise encumbered.",
+   "unit": null,
+   "doc": "rhp-001",
+   "page": 119,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "risk",
+   "concept": "Outstanding litigation against the company",
+   "field": "litigation_criminal_against_company",
+   "sources": [
+    "rhp: Risk Factors",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "0",
+   "unit": "count",
+   "doc": "prospectus-001",
+   "page": 61,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "risk",
+   "concept": "Outstanding litigation against the company",
+   "field": "litigation_tax_against_company",
+   "sources": [
+    "rhp: Risk Factors",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "6",
+   "unit": "count",
+   "doc": "prospectus-001",
+   "page": 61,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "risk",
+   "concept": "Outstanding litigation against the company",
+   "field": "litigation_regulatory_against_company",
+   "sources": [
+    "rhp: Risk Factors",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "0",
+   "unit": "count",
+   "doc": "prospectus-001",
+   "page": 61,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "risk",
+   "concept": "Outstanding litigation against the company",
+   "field": "litigation_amount_against_company_inr_mn",
+   "sources": [
+    "rhp: Risk Factors",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "35.62",
+   "unit": "INR_mn",
+   "doc": "prospectus-001",
+   "page": 61,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "risk",
+   "concept": "Contingent liabilities",
+   "field": "contingent_liabilities_total_inr_mn",
+   "sources": [
+    "rhp: Summary of Contingent Liabilities",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "789.34",
+   "unit": "INR_mn",
+   "doc": "prospectus-001",
+   "page": 96,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "objects_of_issue",
+   "concept": "Offer expenses",
+   "field": "offer_expenses_inr_mn",
+   "sources": [
+    "rhp: Objects of the Offer",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "476.64",
+   "unit": "INR_mn",
+   "doc": "prospectus-001",
+   "page": 138,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "objects_of_issue",
+   "concept": "Proceeds to the company",
+   "field": "proceeds_to_company_inr_mn",
+   "sources": [
+    "rhp: Objects of the Offer"
+   ],
+   "status": "NOT_APPLICABLE",
+   "value": null,
+   "unit": "INR_mn",
+   "doc": "rhp-001",
+   "page": 139,
+   "confidence": 0.8,
+   "note": "s by the Selling Shareholders Our Company will not receive any proceeds from the Offer (the “Offer Proceeds”) and th"
+  },
+  {
+   "category": "anchor",
+   "concept": "Anchor price",
+   "field": "anchor_price",
+   "sources": [
+    "anchor_letter",
+    "basis_of_allotment",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "700.00",
+   "unit": "INR",
+   "doc": "prospectus-001",
+   "page": 7,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "anchor",
+   "concept": "Anchor shares",
+   "field": "anchor_shares",
+   "sources": [
+    "anchor_letter",
+    "basis_of_allotment",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "3648013",
+   "unit": "shares",
+   "doc": "prospectus-001",
+   "page": 8,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "anchor",
+   "concept": "Anchor shares",
+   "field": "anchor_investors",
+   "sources": [
+    "basis_of_allotment"
+   ],
+   "status": "EXTRACTED",
+   "value": "25",
+   "unit": "count",
+   "doc": "basis_of_allotment-001",
+   "page": 3,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "anchor",
+   "concept": "Anchor shares",
+   "field": "anchor_applications",
+   "sources": [
+    "basis_of_allotment"
+   ],
+   "status": "EXTRACTED",
+   "value": "43",
+   "unit": "count",
+   "doc": "basis_of_allotment-001",
+   "page": 3,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "anchor",
+   "concept": "Anchor bidding date",
+   "field": "anchor_bidding_date",
+   "sources": [
+    "price_band_ad",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "2026-10-14",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 2,
+   "confidence": 0.97,
+   "note": null
+  },
+  {
+   "category": "anchor",
+   "concept": "Allocation by investor category",
+   "field": "anchor_alloc_fis_banks_shares",
+   "sources": [
+    "basis_of_allotment"
+   ],
+   "status": "EXTRACTED",
+   "value": "0",
+   "unit": "shares",
+   "doc": "basis_of_allotment-001",
+   "page": 3,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "anchor",
+   "concept": "Allocation by investor category",
+   "field": "anchor_alloc_mf_shares",
+   "sources": [
+    "basis_of_allotment"
+   ],
+   "status": "EXTRACTED",
+   "value": "2105565",
+   "unit": "shares",
+   "doc": "basis_of_allotment-001",
+   "page": 3,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "anchor",
+   "concept": "Allocation by investor category",
+   "field": "anchor_alloc_ic_shares",
+   "sources": [
+    "basis_of_allotment"
+   ],
+   "status": "EXTRACTED",
+   "value": "285810",
+   "unit": "shares",
+   "doc": "basis_of_allotment-001",
+   "page": 3,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "anchor",
+   "concept": "Allocation by investor category",
+   "field": "anchor_alloc_nbfc_shares",
+   "sources": [
+    "basis_of_allotment"
+   ],
+   "status": "EXTRACTED",
+   "value": "228606",
+   "unit": "shares",
+   "doc": "basis_of_allotment-001",
+   "page": 3,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "anchor",
+   "concept": "Allocation by investor category",
+   "field": "anchor_alloc_aif_shares",
+   "sources": [
+    "basis_of_allotment"
+   ],
+   "status": "EXTRACTED",
+   "value": "1028032",
+   "unit": "shares",
+   "doc": "basis_of_allotment-001",
+   "page": 3,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "anchor",
+   "concept": "Allocation by investor category",
+   "field": "anchor_alloc_row_total_shares",
+   "sources": [
+    "basis_of_allotment"
+   ],
+   "status": "EXTRACTED",
+   "value": "3648013",
+   "unit": "shares",
+   "doc": "basis_of_allotment-001",
+   "page": 3,
+   "confidence": 0.8,
+   "note": null
+  },
+  {
+   "category": "anchor",
+   "concept": "Anchor lock-in",
+   "field": "anchor_lockin_terms",
+   "sources": [
+    "rhp: Capital Structure",
+    "prospectus"
+   ],
+   "status": "EXTRACTED",
+   "value": "50% of the Equity Shares Allotted to Anchor Investors under the Anchor Investor Portion shall be locked-in for a period 90 days from the date of Allotment",
+   "unit": null,
+   "doc": "prospectus-001",
+   "page": 126,
+   "confidence": 0.97,
+   "note": null
+  }
+ ],
+ "gaps": [
+  {
+   "category": "issuer",
+   "concept": "Book running lead managers",
+   "reason": "Several entities with contact blocks in one table; no single-value pattern that is safe across layouts, so none was added."
+  },
+  {
+   "category": "issuer",
+   "concept": "Directors and key managerial personnel",
+   "reason": "Narrative/tabular section with variable structure; not extracted. Reviewer or narrative step."
+  },
+  {
+   "category": "issuer",
+   "concept": "Industry / business description",
+   "reason": "Narrative sections (Our Business, Industry Overview); not a field. Drafted by the narrative step from public RHP text or left to the reviewer."
+  },
+  {
+   "category": "issuer",
+   "concept": "Subsidiaries and group companies",
+   "reason": "Names only appear in running text/definitions; no reliable pattern, so none was added."
+  },
+  {
+   "category": "issue",
+   "concept": "Selling shareholders and their offered shares",
+   "reason": "Multi-row table with names; not extracted (the offer-for-sale total is)."
+  },
+  {
+   "category": "issue",
+   "concept": "Minimum application amount",
+   "reason": "Derived (lot size x price); calculated, not extracted."
+  },
+  {
+   "category": "financial",
+   "concept": "Margins",
+   "reason": "Calculated deterministically by the calculation engine (pat_margin, revenue_growth, roe, roce, debt_to_equity, ...) from the extracted lines above; they are metrics, not extracted fields."
+  },
+  {
+   "category": "financial",
+   "concept": "Company-reported KPI table (gross profit",
+   "reason": "Header cells carry the date inside the cell text ('For the period ended March 31, 2026#') and the serial-number column looks like data, so the period-aware row reader abstains; reading it by fixed column position would be a guess about column order. Not implemented."
+  },
+  {
+   "category": "financial",
+   "concept": "Accounting ratios note (Note 54)",
+   "reason": "Table extracts as interleaved text with no recoverable row/column structure; not implemented."
+  },
+  {
+   "category": "valuation",
+   "concept": "P/B",
+   "reason": "Calculated by the calculation engine from price and extracted statements; not extracted fields."
+  },
+  {
+   "category": "valuation",
+   "concept": "Peer-by-peer comparison table",
+   "reason": "Per-peer rows (revenue, EPS, P/E, RoNW, NAV) with company names are not extracted; only the summary statistics are."
+  },
+  {
+   "category": "market",
+   "concept": "NSE/BSE issue information and post-anchor parameters (date- and time-stamped)",
+   "reason": "Needs market_snapshot documents. None was supplied and the layout of the exchange pages is unknown, so no parser or fields were invented; stale-data checking exists for snapshot documents."
+  },
+  {
+   "category": "market",
+   "concept": "Post-listing prices and index data",
+   "reason": "The Post-Offer Report prints NA for these; there is nothing to extract for this issue."
+  },
+  {
+   "category": "risk",
+   "concept": "Litigation against directors",
+   "reason": "Only the company-level row of the summary table is read; the other rows are not extracted."
+  },
+  {
+   "category": "risk",
+   "concept": "Risk factor text and ranking",
+   "reason": "Narrative; belongs to the reviewer / narrative step, not to a numeric or fact field."
+  },
+  {
+   "category": "risk",
+   "concept": "Auditor qualifications and emphasis of matter",
+   "reason": "Free text inside the auditor's report; not extracted."
+  },
+  {
+   "category": "objects_of_issue",
+   "concept": "Utilisation of fresh-issue proceeds",
+   "reason": "Reported through fresh_issue_size and proceeds_to_company_inr_mn: for an offer for sale both are NOT_APPLICABLE per the document. For an issue with a fresh component the object-wise schedule is a table that is not extracted."
+  },
+  {
+   "category": "anchor",
+   "concept": "Investor-level anchor allocation (names",
+   "reason": "Comes from the anchor allocation file. Only the exchange notice (totals) was supplied, so no investor list exists to parse. The calculation engine takes such a list when entered."
+  },
+  {
+   "category": "anchor",
+   "concept": "Allocation categories after the fifth column",
+   "reason": "The Basis of Allotment text layer has nine values under ten headings, so columns after the fifth cannot be assigned by position; only the row total is read."
+  }
+ ],
+ "documents": [
+  {
+   "doc_id": "rhp-001",
+   "type": "rhp",
+   "file": "Red-Herring-Prospectus.pdf"
+  },
+  {
+   "doc_id": "prospectus-001",
+   "type": "prospectus",
+   "file": "C3A40216-1DD8-4FA4-8BEB-C2DE5651DEC9.pdf"
+  },
+  {
+   "doc_id": "price_band_ad-001",
+   "type": "price_band_ad",
+   "file": "1ACACE31-A0DB-415D-B763-B1A5992D36D6.pdf"
+  },
+  {
+   "doc_id": "basis_for_offer_price-001",
+   "type": "basis_for_offer_price",
+   "file": "D5EBD906-1876-4CA7-A42D-2318394A2745.pdf"
+  },
+  {
+   "doc_id": "basis_of_allotment-001",
+   "type": "basis_of_allotment",
+   "file": "55F3FDCC-7B72-4954-B824-A344BF8C6086.pdf"
+  },
+  {
+   "doc_id": "anchor_letter-001",
+   "type": "anchor_letter",
+   "file": "20261014-45.pdf"
+  },
+  {
+   "doc_id": "post_offer_report-001",
+   "type": "post_offer_report",
+   "file": "6200.pdf"
+  }
+ ]
+}

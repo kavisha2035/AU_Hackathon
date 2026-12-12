@@ -12,7 +12,13 @@ from enum import Enum
 from pathlib import Path
 from pydantic import BaseModel
 
+import re
 STATE_FILE = "state.json"
+CASE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+
+
+def valid_case_id(case_id) -> bool:
+    return isinstance(case_id, str) and bool(CASE_ID.fullmatch(case_id))
 _EXCLUDE = {"registry"}
 
 
@@ -96,7 +102,10 @@ def load_all(data_dir: Path) -> dict:
     out = {}
     for f in sorted(Path(data_dir).glob(f"*/{STATE_FILE}")):
         try:
-            c = load_case(f.parent); out[c.case_id] = c
+            c = load_case(f.parent)
+            if not valid_case_id(c.case_id) or c.case_id != f.parent.name:    # a tampered/misplaced state file is not loaded
+                raise ValueError(f"case id {c.case_id!r} does not match its folder or is invalid")
+            out[c.case_id] = c
         except Exception as e:                       # noqa: BLE001  a corrupt case must not stop the others loading
             print(f"warning: could not load {f}: {e}")
     return out

@@ -1,0 +1,54 @@
+# Document-specific gold for the Tonbo multi-document set. Labelled by the AI assistant by reading the text of each
+# document (NOT human-reviewed: reviewed=false). `page` = 1-based PDF page of that file. Each entry is machine-checked by
+# the benchmark script (the value string must occur on that exact page) and the check result is printed in the report.
+# Categories:
+#   external_required : a catalogue field the RHP cannot supply (RHP shows the placeholder [●]); another document must.
+#   not_applicable    : the offer document says the item does not apply (never counted as a failure).
+#   external_no_field : a fact only the external documents carry and that has NO field in config/mandatory_fields.yaml,
+#                       so the pipeline cannot report it at all (reported as "not covered", never as a pass).
+documents:
+  rhp:         {file: Red-Herring-Prospectus.pdf,                           registrable_as: rhp}
+  price_band:  {file: 1ACACE31-A0DB-415D-B763-B1A5992D36D6.pdf,            registrable_as: price_band_ad}
+  prospectus:  {file: C3A40216-1DD8-4FA4-8BEB-C2DE5651DEC9.pdf,            registrable_as: null}
+  bofp:        {file: D5EBD906-1876-4CA7-A42D-2318394A2745.pdf,            registrable_as: null}
+  allotment:   {file: 55F3FDCC-7B72-4954-B824-A344BF8C6086.pdf,            registrable_as: null}
+  anchor:      {file: 20261014-45.pdf,                                       registrable_as: anchor_letter}
+  postoffer:   {file: 6200.pdf,                                              registrable_as: null}
+
+external_required:
+  price_band_lower:
+    value: 665
+    sources:
+      - {doc: price_band, page: 1, find: "Floor Price of `665.00"}
+      - {doc: prospectus, page: 11, find: "being ₹665 per Equity Share"}
+  price_band_upper:
+    value: 700
+    sources:
+      - {doc: price_band, page: 1, find: "Cap Price of `700.00"}
+      - {doc: prospectus, page: 9, find: "higher end of the Price Band, i.e. ₹700"}
+
+not_applicable:
+  fresh_issue_size:
+    sources:
+      - {doc: postoffer, page: 1, find: "The IPO was a pure OFS"}
+      - {doc: prospectus, page: 138, find: "Offer for Sale of 12,174,046"}
+
+external_no_field:
+  offer_price:             {value: 700,       sources: [{doc: prospectus, page: 155, find: "The Offer Price of ₹700.00"}, {doc: postoffer, page: 2, find: "700.00"}]}
+  anchor_allocation_price: {value: 700,       sources: [{doc: anchor, page: 2, find: "Rs.700/-"}, {doc: prospectus, page: 7, find: "being ₹700.00 per Equity Share"}]}
+  anchor_shares_allocated: {value: 3648013,   sources: [{doc: anchor, page: 2, find: "36,48,013"}, {doc: allotment, page: 3, find: "3,648,013"}, {doc: prospectus, page: 8, find: "3,648,013"}]}
+  anchor_investor_count:   {value: 25,        sources: [{doc: allotment, page: 3, find: "25 Anchor Investors"}]}
+  bid_offer_open_date:     {value: "October 15, 2026", sources: [{doc: price_band, page: 6, find: "Thursday, October 15, 2026"}]}
+  bid_offer_close_date:    {value: "October 19, 2026", sources: [{doc: price_band, page: 6, find: "Monday, October 19, 2026"}]}
+  listing_date:            {value: "October 23, 2026", sources: [{doc: allotment, page: 3, find: "October 23, 2026"}, {doc: postoffer, page: 2, find: "October 23, 2026"}]}
+  offer_size_inr_mn:       {value: 8520.92,   sources: [{doc: postoffer, page: 1, find: "8,520.92"}, {doc: prospectus, page: 138, find: "₹8,520.92 million"}]}
+  subscription_times:      {value: 94.92,     sources: [{doc: postoffer, page: 1, find: "94.92"}]}
+  qib_holding_on_allotment_pct: {value: 20.18, sources: [{doc: postoffer, page: 1, find: "20.18%"}]}
+
+# Not scored: no source states it as a figure (checked: 48,939,500 occurs in neither the RHP nor the Prospectus).
+unlabelled:
+  - public_shareholding_post_issue
+
+# Source-data inconsistency noticed while labelling (report it, do not "fix" it):
+data_quality:
+  - {doc: postoffer, page: 1, note: "footnote says 'Prospectus for the offer dated October 19, 2025'; the Prospectus is dated October 19, 2026"}

@@ -6,17 +6,19 @@ from pathlib import Path
 from app.audit.review import ReviewSession
 from app.calc.anchor import analyse
 from app.calc.financials import standard_pack
+from app.calc.provenance import annotate, input_trust
 from datetime import datetime, timezone
 from app.core.models import AuditEvent, ComplianceTest, ExtractedField, Role
 from app.extract.extractor import extract_all, load_fields
+from app.extract.multidoc import extract_external
 from app.extract.llm import LLMClient
 from app.extract.section_index import build_index, build_index_from_text, pages_for, parse_contents, section_names
 from app.generate.ic_note import build_note, completeness, write_docx, write_pdf
 from app.generate.working import write_working
 from app.ingest.parse import parse_pdf, toc
 from app.ingest.registry import Registry
-from app.policy.runner import Exposure, IPOInputs, Scenario, load_rules, run_all
-from app.validate.conflicts import Conflict
+from app.policy.runner import Exposure, IPOInputs, Scenario, load_rules, policy_info, run_all
+from app.validate.conflicts import Conflict, detect, reconcile
 from app.validate.report import build_report, write_xlsx
 
 D = Decimal
@@ -37,32 +39,51 @@ class Case:
     exposure: Exposure = field(default_factory=Exposure)
     ratings: list = field(default_factory=list)
     conflicts: list[Conflict] = field(default_factory=list)
+    observations: list = field(default_factory=list)      # per-source values last submitted (for the audit diff)
+    doc_observations: list = field(default_factory=list)  # per-document values found by extraction (cross-document conflicts)
     tests: list[ComplianceTest] = field(default_factory=list)
     policy_blocked: str | None = None
+    policy_info: dict = field(default_factory=dict)      # which policy version/checksum the last policy run used
     anchor_allocs: list = field(default_factory=list)
     qib_shares: Decimal | None = None
     outputs: dict[str, Path] = field(default_factory=dict)
     index: list = field(default_factory=list)
     rhp_id: str | None = None
     approvals_required: int = 1
+    ocr_notes: list[str] = field(default_factory=list)    # pages that needed OCR and could not be read
 
     def __post_init__(self):
         self.root = Path(self.root); self.root.mkdir(parents=True, exist_ok=True)
         self.registry = self.registry or Registry(self.root / "registry")
 
     # ---- step 2
-    def extract(self, llm: LLMClient | None = None, rhp_doc_id: str | None = None) -> list[ExtractedField]:
+    def extract(self, llm: LLMClient | None = None, rhp_doc_id: str | None = None, progress=None) -> list[ExtractedField]:
+        """progress(stage, done, total) is called as work proceeds and may raise to cancel; the case is only
+        updated when extraction completes, so a cancelled or failed run leaves any previous result untouched."""
+        P = progress or (lambda stage, done, total: None)
         rhp = rhp_doc_id or next(d.doc_id for d in self.registry.docs.values() if d.doc_type == "rhp")
         path = self.registry.path_of(rhp)
-        fields = load_fields()
-        quick = parse_pdf(path)                                    # text only, all pages
+        all_specs = load_fields()
+        fields = [f for f in all_specs if f.get("rhp_section")]       # read from the RHP's sections; the rest come from other documents
+        # text only, all pages. Unreadable scanned pages are marked, not fatal, here: they only matter if an
+        # extraction section needs them, and that parse below raises. They are recorded for the reviewer.
+        quick = parse_pdf(path, on_page=lambda d, t: P("pages", d, t), on_unreadable="mark")
+        ocr_notes = [p.error for p in quick if p.method == "unreadable"]
         texts = {p.page: p.text for p in quick}
         index = (build_index(toc(path), len(quick)) if toc(path) else None) or parse_contents(texts) or \
             build_index_from_text(texts, sorted({n for f in fields for n in section_names(f["rhp_section"])}))
         need = sorted({p for f in fields for p in pages_for(index, f["rhp_section"])})
-        parsed = {p.page: p for p in parse_pdf(path, pages=need, with_tables=True)}   # tables only where needed
-        self.index, self.rhp_id = index, rhp
-        self.fields = extract_all(fields, rhp, parsed, index, llm, self.registry.llm_allowed(rhp))
+        parsed = {p.page: p for p in parse_pdf(path, pages=need, with_tables=True, on_page=lambda d, t: P("tables", d, t))}   # tables only where needed
+        P("sections", 1, 1)
+        rhp_result = extract_all(fields, rhp, parsed, index, llm, self.registry.llm_allowed(rhp),
+                                 on_field=lambda d, t: P("fields", d, t))
+        # other registered offer documents (Prospectus, price band ad, anchor notice ...): candidates per field, never first-wins
+        result, doc_obs = extract_external(all_specs, {f.name: f for f in rhp_result}, self.registry, rhp, progress=P)
+        self.index, self.rhp_id, self.fields = index, rhp, result
+        self.ocr_notes = ocr_notes
+        self.doc_observations = doc_obs
+        self.conflicts, _ = reconcile([k for k in self.conflicts if k.field not in {o.field for o in doc_obs}],
+                                      detect(self.observations + doc_obs))
         self.session = ReviewSession(self.case_id, self.fields, self.approvals_required)
         return self.fields
 
@@ -80,9 +101,28 @@ class Case:
                         public_shares=self._val("public_shareholding_post_issue"),
                         pats=[self._val(f"restated_pat_fy{y}") for y in (24, 25, 26)], ratings=self.ratings)
         pol = next((d for d in self.registry.docs.values() if d.doc_type == "policy_extract"), None)
-        self.tests, self.policy_blocked = run_all(inp, self.scenarios, self.exposure, load_rules(),
-                                                  pol.checksum if pol else None)
+        cfg = load_rules()
+        self.tests, self.policy_blocked = run_all(inp, self.scenarios, self.exposure, cfg, pol.checksum if pol else None)
+        self.policy_info = policy_info(cfg, pol.checksum if pol else None)
+        if self.session is not None:          # no review session until extraction has run
+            i = self.policy_info
+            self.session.record_event(AuditEvent(
+                actor="system", action="policy_run", timestamp=datetime.now(timezone.utc),
+                after=f"version={i['policy_version']}; expected={i['expected_checksum']}; uploaded={i['uploaded_checksum']}; "
+                      f"verified={i['rules_verified']}/{i['rules_total']}; clauses={i['clauses_resolved']}/{i['rules_total']}",
+                reason=self.policy_blocked))
         return self.tests
+
+    def _policy_info_now(self) -> dict:
+        """Version-lock facts at output time (does not require policy checks to have been run)."""
+        pol = next((d for d in self.registry.docs.values() if d.doc_type == "policy_extract"), None)
+        return policy_info(load_rules(), pol.checksum if pol else None)
+
+    def _trust_view(self, mets) -> dict:
+        """What the workbook shows next to each input and metric: source status and the reason."""
+        tr = self.input_trust()
+        nodes = annotate(list(mets), tr)
+        return {"inputs": {k: {"status": t.status, "source": t.source, "reason": t.reason} for k, t in tr.items()}, "nodes": nodes}
 
     def fin_inputs(self) -> dict:
         """Calculation inputs in ONE consistent unit system: INR million for money, MILLIONS for share counts,
@@ -92,8 +132,15 @@ class Case:
         return {"pat": self._val("restated_pat_fy26"), "prev_pat": self._val("restated_pat_fy25"),
                 "shares": None if sh is None else sh / D(1_000_000), "price": self._val("price_band_upper")}
 
+    def input_trust(self) -> dict:
+        return input_trust(self.effective_fields(), set(self.session.accepted) if self.session else set())
+
     def metrics(self):
-        return standard_pack(self.fin_inputs(), "FY26")
+        """Metrics with source status: unverified if any input is unverified (directly or through another calculation),
+        not calculated if an input is missing. The numbers are those of standard_pack, unchanged."""
+        ms = standard_pack(self.fin_inputs(), "FY26")
+        annotate(ms, self.input_trust())
+        return ms
 
     def has_confidential(self) -> bool:
         from app.core.models import Confidentiality as C
@@ -136,8 +183,11 @@ class Case:
         limits = {"issuer": (e.issuer_existing, e.issuer_limit), "annual_ipo": (e.annual_ipo_existing, e.annual_ipo_limit),
                   "capmkt": (e.capmkt_existing, e.capmkt_limit)}
         write_working(out / "IPO_Working.xlsx", flds, fin, [(s.name, s.amount) for s in self.scenarios],
-                      limits, self.tests, anchor, exc)
-        secs = build_note(self.ipo_type, flds, mets, self.tests, anchor, llm, context_for=self.context_for)
+                      limits, self.tests, anchor, exc, policy_info=self._policy_info_now(),
+                      documents=list(self.registry.docs.values()),
+                      trust=self._trust_view(mets))
+        secs = build_note(self.ipo_type, flds, mets, self.tests, anchor, llm, context_for=self.context_for,
+                         accepted=set(self.session.accepted))
         who = f"ai:{getattr(llm, 'model', type(llm).__name__)}"
         for sec in secs:                      # every AI draft (accepted or rejected) is auditable
             if sec.narrative_note:

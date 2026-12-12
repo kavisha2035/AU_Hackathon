@@ -1,0 +1,83 @@
+# Coverage manifest: the mandatory-field categories of the problem statement (Task 2: "issuer, issue, financial, valuation, market,
+# risk, objects-of-issue and anchor fields, including issuer and issue details, restated financials and ratios, valuation multiples
+# and anchor allocation data") mapped to catalogue fields. The statement names categories only; it does not itemise fields, so every
+# concept below is derived from those categories and from what the IPO Working / IC note need. A concept is either
+#   fields: [...]   implemented as catalogue field(s) (`series:` expands to <name>_fy24/_fy25/_fy26), or
+#   gap: "reason"   NOT implemented, with the reason. A gap is never silently counted as covered, and is distinct from a field
+#                   that exists but is MISSING or NOT_APPLICABLE for a particular document set (that is reported per run).
+# tests/test_coverage.py checks every catalogue field is listed here exactly once and every gap has a reason.
+categories:
+  issuer:
+    - {concept: Company name, fields: [company_name]}
+    - {concept: Corporate identity number, fields: [cin]}
+    - {concept: Registered office, fields: [registered_office]}
+    - {concept: Corporate office, fields: [corporate_office]}
+    - {concept: Date of incorporation, fields: [date_of_incorporation]}
+    - {concept: Compliance officer, fields: [compliance_officer]}
+    - {concept: Contact e-mail and website, fields: [issuer_email, issuer_website]}
+    - {concept: Promoters, fields: [promoters_names]}
+    - {concept: Statutory auditor, fields: [statutory_auditor]}
+    - {concept: Registrar to the offer, fields: [registrar_to_offer]}
+    - {concept: Book running lead managers, gap: "Several entities with contact blocks in one table; no single-value pattern that is safe across layouts, so none was added."}
+    - {concept: Directors and key managerial personnel, gap: "Narrative/tabular section with variable structure; not extracted. Reviewer or narrative step."}
+    - {concept: Industry / business description, gap: "Narrative sections (Our Business, Industry Overview); not a field. Drafted by the narrative step from public RHP text or left to the reviewer."}
+    - {concept: Subsidiaries and group companies, gap: "Names only appear in running text/definitions; no reliable pattern, so none was added."}
+  issue:
+    - {concept: Offer document date, fields: [rhp_date]}
+    - {concept: Issue type and eligibility, fields: [issue_type, eligibility_regulation]}
+    - {concept: Price band, fields: [price_band_lower, price_band_upper]}
+    - {concept: Offer price, fields: [offer_price, premium_per_share]}
+    - {concept: Fresh issue size, fields: [fresh_issue_size]}
+    - {concept: Offer for sale and total offer size, fields: [offer_for_sale_shares, offer_size_inr_mn]}
+    - {concept: Net offer and category portions, fields: [net_offer_shares, qib_portion_shares, nii_portion_shares, retail_portion_shares]}
+    - {concept: Employee reservation and discount, fields: [employee_reservation_shares, employee_discount_per_share]}
+    - {concept: Face value, fields: [face_value_per_share]}
+    - {concept: Lot size, fields: [bid_lot_size]}
+    - {concept: Bid / offer dates, fields: [bid_open_date, bid_close_date]}
+    - {concept: Listing date, fields: [listing_date]}
+    - {concept: Subscription, fields: [subscription_times]}
+    - {concept: Share capital before and after the offer, fields: [authorised_equity_shares, pre_offer_shares, post_issue_shares, securities_premium_before_offer]}
+    - {concept: Promoter and public shareholding, fields: [promoters_shares_pre_offer, promoters_percent_pre_offer, public_shareholding_post_issue, qib_holding_on_allotment_pct]}
+    - {concept: Selling shareholders and their offered shares, gap: "Multi-row table with names; not extracted (the offer-for-sale total is)."}
+    - {concept: Minimum application amount, gap: "Derived (lot size x price); calculated, not extracted."}
+  financial:
+    - {concept: Restated profit and loss lines, series: [revenue_from_operations, other_income, total_income, cost_of_materials_consumed, changes_in_inventories_of_finished_goods, employee_benefits_expense, finance_costs, depreciation_and_amortisation, other_expenses, total_expenses, profit_before_exceptional_items_and_tax, exceptional_items, restated_profit_before_tax, current_tax, mat_credit, deferred_tax, total_other_comprehensive_income, total_comprehensive_income]}
+    - {concept: Restated profit after tax, fields: [restated_pat_fy24, restated_pat_fy25, restated_pat_fy26]}
+    - {concept: Restated balance sheet lines, series: [property_plant_and_equipment, right_of_use_assets, intangible_assets, capital_work_in_progress, other_non_current_assets, total_non_current_assets, inventories, trade_receivables, cash_and_bank_balances, other_bank_balances, loans_current, other_current_assets, total_current_assets, total_assets, equity_share_capital, other_equity, total_equity, long_term_borrowings, long_term_lease_liabilities, deferred_tax_liabilities_net, non_current_provisions, total_non_current_liabilities, short_term_borrowings, short_term_lease_liabilities, trade_payables_msme, trade_payables_others, short_term_provisions, other_current_liabilities, total_current_liabilities, total_liabilities, total_equity_and_liabilities]}
+    - {concept: Restated cash-flow lines, series: [operating_profit_before_working_capital_changes, cash_generated_from_operating_activities, income_taxes_paid_net, net_cash_from_operating_activities, payments_for_purchase_of_ppe, interest_received, net_cash_from_investing_activities, net_cash_from_financing_activities, net_increase_in_cash_and_equivalents, cash_equivalents_at_beginning, cash_equivalents_at_end]}
+    - {concept: Earnings per share, series: [basic_eps, diluted_eps]}
+    - {concept: EBITDA, net worth, return on net worth, NAV per share (company-reported), series: [ebitda, net_worth, return_on_net_worth_pct, nav_per_equity_share]}
+    - {concept: Margins, growth, leverage and returns computed by the system, gap: "Calculated deterministically by the calculation engine (pat_margin, revenue_growth, roe, roce, debt_to_equity, ...) from the extracted lines above; they are metrics, not extracted fields."}
+    - {concept: Company-reported KPI table (gross profit, margins, ROCE, ROE, turnover, working-capital days, order book), gap: "Header cells carry the date inside the cell text ('For the period ended March 31, 2026#') and the serial-number column looks like data, so the period-aware row reader abstains; reading it by fixed column position would be a guess about column order. Not implemented."}
+    - {concept: Accounting ratios note (Note 54), gap: "Table extracts as interleaved text with no recoverable row/column structure; not implemented."}
+  valuation:
+    - {concept: P/E at floor and cap price (basic and diluted EPS), fields: [pe_basic_at_floor, pe_basic_at_cap, pe_diluted_at_floor, pe_diluted_at_cap]}
+    - {concept: Industry peer P/E (highest, lowest, average), fields: [industry_pe_highest, industry_pe_lowest, industry_pe_average]}
+    - {concept: Weighted average return on net worth, fields: [weighted_average_ronw_pct]}
+    - {concept: Post-offer market capitalisation at floor and cap price, fields: [post_offer_mcap_at_floor_inr_mn, post_offer_mcap_at_cap_inr_mn]}
+    - {concept: P/B, EV/EBITDA, EV/Sales for the issuer, gap: "Calculated by the calculation engine from price and extracted statements; not extracted fields."}
+    - {concept: Peer-by-peer comparison table, gap: "Per-peer rows (revenue, EPS, P/E, RoNW, NAV) with company names are not extracted; only the summary statistics are."}
+  market:
+    - {concept: Listing exchanges, fields: [listing_exchanges]}
+    - {concept: Designated stock exchange, fields: [designated_stock_exchange]}
+    - {concept: NSE/BSE issue information and post-anchor parameters (date- and time-stamped), gap: "Needs market_snapshot documents. None was supplied and the layout of the exchange pages is unknown, so no parser or fields were invented; stale-data checking exists for snapshot documents."}
+    - {concept: Post-listing prices and index data, gap: "The Post-Offer Report prints NA for these; there is nothing to extract for this issue."}
+  risk:
+    - {concept: Promoter shares pledged or encumbered, fields: [promoter_pledge]}
+    - {concept: Outstanding litigation against the company, fields: [litigation_criminal_against_company, litigation_tax_against_company, litigation_regulatory_against_company, litigation_amount_against_company_inr_mn]}
+    - {concept: Contingent liabilities, fields: [contingent_liabilities_total_inr_mn]}
+    - {concept: Litigation against directors, promoters, subsidiaries, KMP, gap: "Only the company-level row of the summary table is read; the other rows are not extracted."}
+    - {concept: Risk factor text and ranking, gap: "Narrative; belongs to the reviewer / narrative step, not to a numeric or fact field."}
+    - {concept: Auditor qualifications and emphasis of matter, gap: "Free text inside the auditor's report; not extracted."}
+  objects_of_issue:
+    - {concept: Offer expenses, fields: [offer_expenses_inr_mn]}
+    - {concept: Proceeds to the company, fields: [proceeds_to_company_inr_mn]}
+    - {concept: Utilisation of fresh-issue proceeds, gap: "Reported through fresh_issue_size and proceeds_to_company_inr_mn: for an offer for sale both are NOT_APPLICABLE per the document. For an issue with a fresh component the object-wise schedule is a table that is not extracted."}
+  anchor:
+    - {concept: Anchor price, fields: [anchor_price]}
+    - {concept: Anchor shares, investors and applications, fields: [anchor_shares, anchor_investors, anchor_applications]}
+    - {concept: Anchor bidding date, fields: [anchor_bidding_date]}
+    - {concept: Allocation by investor category, fields: [anchor_alloc_fis_banks_shares, anchor_alloc_mf_shares, anchor_alloc_ic_shares, anchor_alloc_nbfc_shares, anchor_alloc_aif_shares, anchor_alloc_row_total_shares]}
+    - {concept: Anchor lock-in, fields: [anchor_lockin_terms]}
+    - {concept: Investor-level anchor allocation (names, shares, amount), gap: "Comes from the anchor allocation file. Only the exchange notice (totals) was supplied, so no investor list exists to parse. The calculation engine takes such a list when entered."}
+    - {concept: Allocation categories after the fifth column, gap: "The Basis of Allotment text layer has nine values under ten headings, so columns after the fifth cannot be assigned by position; only the row total is read."}

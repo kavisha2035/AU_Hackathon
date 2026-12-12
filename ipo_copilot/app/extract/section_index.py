@@ -101,10 +101,11 @@ def parse_contents(page_texts: dict[int, str], search_first: int = 40) -> list[S
                 buf = (buf + " " + line).strip()
     off = _printed_offset(page_texts)
     last = max(page_texts)
+    front = [Section("Cover and front matter", 1, toc_pages[0] - 1)] if toc_pages[0] > 1 else []
     starts = sorted({pg + off for _, pg in entries})
     out = []
     for title, pg in entries:
         start = pg + off
         nxt = next((x for x in starts if x > start), None)
         out.append(Section(title, start, (nxt - 1) if nxt else last))
-    return out
+    return front + out
