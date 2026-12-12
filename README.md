@@ -1,0 +1,150 @@
+# IPO Copilot (Team AUthority, UC2)
+
+Decision support for IPO note and investment-working preparation (AU Bank DCM). Reference case: Tonbo Imaging India Ltd.
+
+**AI extracts, code decides, humans approve.** The system never makes or executes an investment decision.
+
+| Lane | What happens | Where |
+|---|---|---|
+| AI extracts | RHP section index, table parser + optional LLM (dual extraction), page citations verified against the cited page | `app/ingest`, `app/extract` |
+| Code decides | Decimal-only unrounded calculations, versioned policy rules, source-conflict detection | `app/calc`, `app/policy`, `app/validate` |
+| Humans approve | Reviewer corrections (reason + citation required), two-person citation acknowledgement, approval, versions, audit export | `app/audit`, `frontend/` |
+
+Outputs per approved version: `IPO_Working.xlsx` (live formulas), IC Note (`.docx` + `.pdf`), exceptions report, audit CSV.
+
+## Status (read this first)
+
+Built and tested end to end on a **synthetic** RHP. Not yet run on the real Tonbo pack. Known gaps:
+
+- Policy rules in `config/policy/rules.yaml` are placeholders (clause refs `TBD`, no checksum, unverified). **While unverified, every policy result is forced to MANUAL_REVIEW.** A human must fill clauses from the scanned policy and set the checksum.
+- Parsers for anchor letter, NSE snapshots, ads, exposure summary, ratings and policy do not exist yet. Those inputs are entered through the API/UI by hand.
+- Restated-PAT style (per-period) fields need a table column set in `config/mandatory_fields.yaml` (`col:`) or they come only from the LLM.
+- Auth is a header stub (`X-User`, `X-Role`). Cases are held in memory and files under `data/cases/`; there is no database. **Do not use for real data until SSO and persistence are added.**
+- Excel formulas have not been evaluated here (no Excel/LibreOffice). OCR engines are optional and untested.
+- The LLM paths have only been tested with fakes, never against the live API.
+
+## Requirements
+
+- Python 3.10+ (developed on 3.12), Node 18+ (frontend)
+- Windows, macOS or Linux. PDF export uses PyMuPDF, so no LibreOffice is needed.
+
+## Setup
+
+This README is at the repository root; the project lives in the `ipo_copilot/` folder, and every command below runs from there unless it says otherwise.
+
+Use a virtual environment. Installing into a shared global Python can upgrade packages other tools depend on.
+
+```bash
+cd ipo_copilot
+python -m venv .venv
+.venv\Scripts\activate            # Windows   (macOS/Linux: source .venv/bin/activate)
+pip install -e ".[dev]"           # app + pytest
+# optional OCR for scanned pages:  pip install -e ".[ocr]"   (PaddleOCR, falls back to Tesseract; Tesseract also needs its system binary)
+
+cd frontend
+npm install
+```
+
+`pyproject.toml` lists `sqlalchemy` and `psycopg` for the planned Postgres store; they are not used yet.
+
+## Run
+
+Two terminals. Start the API from the `ipo_copilot/` folder (config and `data/` are read relative to the working directory).
+
+```bash
+# 1. API  (http://localhost:8000, docs at /docs)
+uvicorn app.api.main:app --port 8000
+
+# 2. UI   (http://localhost:5173, proxies /api to :8000)
+cd frontend && npm run dev
+```
+
+Production-style UI: `npm run build` then serve `frontend/dist`.
+
+### Walkthrough in the UI
+
+1. **Case setup**: create a case, upload the RHP and other documents (each shows its confidentiality; only public ones can ever reach an LLM), then run extraction.
+2. **Fields**: each value shows its page citation and page image. Accept, correct (reason required; a citation is required if the original had no source), or comment.
+3. **Source conflicts**: where sources disagree the system lists both. A reviewer picks one and gives a rationale. Nothing is auto-picked.
+4. **Bid scenarios**: enter bid scenarios, exposure and ratings, then run policy checks.
+5. **Exceptions**: open high/critical items block approval. Unverified citations must be acknowledged by a second user.
+6. **Generate** then **Approve** (approver role). Versions, diff and audit are in the "Versions and audit" panel.
+
+Switch role and user from the header selectors. Roles: analyst, reviewer, approver. Confidential fields are masked by role.
+
+### Optional: LLM features
+
+Off by default; nothing leaves the machine unless enabled.
+
+| Variable | Purpose |
+|---|---|
+| `IPO_LLM=anthropic` | Enables both the extraction LLM and the narrative LLM |
+| `ANTHROPIC_API_KEY` | Credentials (never returned by any endpoint) |
+| `IPO_LLM_BASE_URL` | Private / no-retention endpoint (strongly recommended) |
+| `IPO_LLM_MODEL` | Default `claude-sonnet-5-5` |
+
+```bash
+set IPO_LLM=anthropic & set ANTHROPIC_API_KEY=...           # Windows cmd
+export IPO_LLM=anthropic ANTHROPIC_API_KEY=...              # macOS/Linux
+```
+
+Rules that hold regardless of settings:
+- Only documents marked **public** are sent (RHP excerpts). The policy extract and exposure summary are CONFIDENTIAL and never appear in any prompt.
+- The narrative LLM sees placeholder *names* and public context, never values. Code fills the numbers. A guard rejects drafts containing figures, magnitude words or investment-decision language, then retries once; failures leave the section for a human.
+- Extraction results are cross-checked against the table parser; disagreement is a conflict for the reviewer. Every AI draft is audit-logged as `ai_narrative`.
+- `GET /llm/status` shows whether it is enabled.
+
+## Tests
+
+```bash
+python -m pytest -q
+```
+
+67 tests cover calc, policy, ingest, extraction, validation, review/audit, API, benchmark and the LLM wiring (with fakes). If pytest fails loading unrelated plugins in a crowded global environment, use `python -m pytest -q -p no:cacheprovider --disable-plugin-autoload`.
+
+## Benchmark
+
+Scores the seven evaluation criteria (extraction, numerical, traceability, policy, completeness, productivity, usability).
+
+```bash
+python -m app.benchmark.run benchmark/demo/spec.yaml --out benchmark/out          # deterministic only
+python -m app.benchmark.run benchmark/demo/spec.yaml --out benchmark/out_llm --llm   # with LLMs (needs env above)
+```
+
+Exit code 1 if any measured criterion misses target; 2 if `--llm` is requested but unconfigured. The demo pack is synthetic and is expected to miss some targets. For the real run, add the Tonbo documents, a hand-labelled gold set and the bank's sample IPO Working/IC Note to a new spec. See `benchmark/README.md`.
+
+## Configuration
+
+| File | Content |
+|---|---|
+| `config/mandatory_fields.yaml` | Fields to extract, aliases, units, periods, RHP section |
+| `config/ic_note_template.yaml` | IC Note sections per IPO type (Mainboard/SME), placeholders, RHP context sections |
+| `config/ipo_types.yaml` | IPO type settings |
+| `config/policy/rules.yaml` | Versioned policy rules; must be human-verified and checksummed |
+
+If the real RHP's table-of-contents titles differ from `rhp_section` values (for example "Our Business", "Risk Factors"), update them or the section comes back as not found.
+
+## Layout
+
+```
+ipo_copilot/
+  app/
+    api/        FastAPI endpoints
+    ingest/     document registry, PDF/OCR parsing, snapshots
+    extract/    section index, table parser, LLM client, dual extractor
+    validate/   source hierarchy, conflicts, exception report
+    calc/       deterministic financial, anchor and limit math
+    policy/     rules engine, rating logic, runner
+    generate/   IPO Working (xlsx), IC Note (docx/pdf), narrative guard
+    audit/      review session, versions, diff, audit export
+    benchmark/  scoring harness
+    pipeline.py Case orchestration     llm_factory.py env-driven LLM setup
+  frontend/     React + Vite UI
+  tests/        pytest suite
+```
+
+## Security notes
+
+- Treat everything in `data/` as confidential. It is not encrypted.
+- Keep API keys in the environment, not in files in this directory.
+- Run behind real authentication before any non-local use. The `X-User`/`X-Role` headers can be set by any caller.
