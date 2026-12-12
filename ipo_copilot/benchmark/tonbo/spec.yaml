@@ -1,0 +1,9 @@
+# Tonbo RHP-only extraction benchmark. Paths are relative to this file.
+# The RHP is not committed (8 MB, supplied separately): place it at the repository root as Red-Herring-Prospectus.pdf.
+case_id: tonbo
+ipo_type: mainboard
+documents:
+  - {path: ../../../Red-Herring-Prospectus.pdf, doc_type: rhp, owner: issuer, confidentiality: public}
+gold: gold.yaml
+# manual_minutes / review_minutes: add the analyst's MEASURED times; until then productivity is reported as NOT MEASURED.
+# fin_inputs / policy_inputs / scenarios / exposure: add when the bank's sample IPO Working and exposure summary are available.

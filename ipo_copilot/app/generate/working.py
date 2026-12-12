@@ -53,7 +53,7 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
         ws.append([f.name, _num(f.value) if f.value is not None else "N/A", f.unit, f.period, f.doc_id, f.page,
                    f.confidence, f.status.value, Label.FACT.value])
 
-    fs = wb.create_sheet("Financials"); fs.append(["input", "value (INR mn unless stated)", "label"])
+    fs = wb.create_sheet("Financials"); fs.append(["input", "value (INR mn; shares in millions; price in INR)", "label"])
     cell = {}
     for i, k in enumerate(INPUTS, start=2):
         v = fin_inputs.get(k); fs.cell(i, 1, k); fs.cell(i, 2, _num(v) if v is not None else None)

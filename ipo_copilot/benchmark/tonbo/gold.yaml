@@ -1,0 +1,48 @@
+# Tonbo RHP-only gold set, imported from Tonbo_IPO_Gold_Dataset_Mapped_Fields.xlsx then completed by hand.
+# `page` = PDF page (the RHP's printed page number + 5). Pages were verified by searching the RHP for each value:
+#   PAT values are on PDF p94 (printed 89), the pledge sentence on PDF p119 (printed 114); the workbook cited printed 88 / 113.
+fields:
+  price_band_upper:
+    value: null
+    source_note: RHP cover / price-band disclosure; verify exact printed page
+  price_band_lower:
+    value: null
+    source_note: RHP cover / price-band disclosure; verify exact printed page
+  fresh_issue_size:
+    status: not_applicable
+    source_note: RHP cover; offer details
+    page: 142
+  post_issue_shares:
+    value: 57282100
+    source_note: Capital Structure table, issued/subscribed/paid-up share capital
+      after offer
+    page: 111
+  restated_pat_fy24:
+    value: 685.43
+    source_note: Summary financial information, printed RHP p.88; detailed restated
+      statements section
+    page: 94
+  restated_pat_fy25:
+    value: 727.57
+    source_note: Summary financial information, printed RHP p.88; detailed restated
+      statements section
+    page: 94
+  restated_pat_fy26:
+    value: 508.8
+    source_note: Summary financial information, printed RHP p.88; detailed restated
+      statements section
+    page: 94
+  public_shareholding_post_issue:
+    value: 48939500
+    provisional: true
+    source_note: Post-issue shareholding pattern; cross-check exact RHP table/page
+    note: 'provisional: 48,939,500 does not appear anywhere in the RHP text; do not
+      score until a source table is identified'
+  promoter_pledge:
+    value: No promoter-held equity shares pledged or otherwise encumbered
+    contains:
+    - none of the equity shares held by our promoters
+    - pledged
+    - encumbered
+    source_note: Promoter shareholding disclosure; printed RHP p.113
+    page: 119

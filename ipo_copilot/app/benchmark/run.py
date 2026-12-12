@@ -105,9 +105,11 @@ def run(spec_path: Path, out: Path, manual_minutes=None, review_minutes=None, us
 
     results = [
         M.extraction_accuracy(gold, flds) if gold else M.Result("extraction_accuracy", None, None, "no gold set in spec", []),
-        M.numerical_accuracy(metrics, fin, load_sample_cells(spec.get("sample_working"), base)),
+        M.numerical_accuracy(metrics, fin, load_sample_cells(spec.get("sample_working"), base)) if spec.get("fin_inputs")
+        else M.Result("numerical_accuracy", None, None, "no fin_inputs in spec: nothing to calculate or compare", []),
         M.traceability(flds, metrics, page_text),
-        M.policy_coverage(tests, [s.name for s in case.scenarios], case.policy_blocked, leaks),
+        M.policy_coverage(tests, [s.name for s in case.scenarios], case.policy_blocked, leaks) if spec.get("policy_inputs")
+        else M.Result("policy_compliance", None, None, "no policy_inputs/scenarios/exposure in spec: policy engine not exercised", []),
         M.output_completeness(secs, sample_ic_titles(spec.get("sample_ic_note"), base)),
         M.productivity(manual, system_seconds, review),
         M.usability_audit(flds),

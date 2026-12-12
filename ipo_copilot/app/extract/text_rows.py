@@ -1,0 +1,96 @@
+"""Rule-based extraction from page TEXT for statements whose tables have no ruling lines.
+
+Many RHP financial tables extract as one text line per cell:
+    Revenue from Operations / 360.08 / 3,626.48 / 4,690.80 / 4,281.89
+so a row is a label followed by a run of numeric lines. The column headers arrive the same way
+(`For the period ended June 30, / 2026 / For the year ended March 31, / 2026 / 2025 / 2024`),
+so the period of each column is read from the header, never assumed. A page whose header can't be
+read, or a row whose cell count doesn't match the header, yields nothing rather than a guess."""
+from __future__ import annotations
+import re
+from decimal import Decimal
+from app.extract.table_parser import parse_number
+from app.ingest.parse import ParsedPage
+
+_NUM = re.compile(r"^\(?-?\s*[\d,]+(?:\.\d+)?\s*\)?$")
+_YEAR = re.compile(r"^(19|20)\d{2}$")
+_NIL = {"-", "–", "—"}
+
+
+def _is_cell(line: str) -> bool:
+    return bool(_NUM.match(line)) or line in _NIL
+
+
+def _runs(text: str) -> list[tuple[str, list[str]]]:
+    """[(label, [numeric cells])]: label = the non-numeric lines since the previous numeric run."""
+    out, label, cells = [], [], []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if _is_cell(line):
+            cells.append(line)
+        else:
+            if cells:
+                out.append((" ".join(label), cells)); label, cells = [], []
+            label.append(line)
+    if cells:
+        out.append((" ".join(label), cells))
+    return out
+
+
+def _header_cols(label: str, cells: list[str]) -> list[str] | None:
+    """Period tags for a run of year numbers, or None if the run is not a header."""
+    if not cells or not all(_YEAR.match(c) for c in cells):
+        return None
+    if re.search(r"march\s*31", label, re.I):
+        return [f"FY{c[-2:]}" for c in cells]
+    if re.search(r"june|september|december|period|quarter|month", label, re.I):
+        return ["STUB"] * len(cells)             # part-year column: never mistaken for a fiscal year
+    return [f"FY{c[-2:]}" for c in cells]
+
+
+def find_in_text_rows(pages: list[ParsedPage], aliases: list[str], period: str) -> list[dict]:
+    """First row per page whose label contains an alias, value taken from the column headed `period` (e.g. FY26)."""
+    out = []
+    want = period.strip().upper()
+    for pg in pages:
+        cols: list[str] = []
+        building = False
+        for label, cells in _runs(pg.text):
+            hc = _header_cols(label, cells)
+            if hc is not None:
+                cols = (cols + hc) if building else hc      # consecutive year runs form one header
+                building = True
+                continue
+            building = False
+            low = label.lower()
+            if not cols or not any(a.lower() in low for a in aliases):
+                continue
+            if len(cells) != len(cols) or cols.count(want) != 1:
+                continue                                    # cell count / header mismatch: abstain
+            cell = cells[cols.index(want)]
+            if cell in _NIL:
+                continue
+            v = parse_number(cell)
+            if v is not None:
+                out.append({"value": v, "page": pg.page,
+                            "excerpt": f"{label[-90:]} | " + " | ".join(cells)})
+                break
+    return out
+
+
+def find_patterns(pages: list[ParsedPage], patterns: list[str]) -> list[dict]:
+    """Regex over whitespace-flattened page text. Group 1 is the value. Returns [{value, page, excerpt}] in
+    page order; a captured '[●]' is reported as a placeholder (value None) so it is never read as a number."""
+    out = []
+    for pg in pages:
+        flat = " ".join(pg.text.split())
+        for pat in patterns:
+            m = re.search(pat, flat, re.I)
+            if m:
+                v = (m.group(1) if m.groups() else m.group(0)).strip()
+                a = max(0, m.start() - 30); b = min(len(flat), m.end() + 30)
+                out.append({"value": None if "●" in v else v, "placeholder": "●" in v,
+                            "page": pg.page, "excerpt": flat[a:b]})
+    return out

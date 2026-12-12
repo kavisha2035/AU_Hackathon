@@ -52,21 +52,36 @@ def _same(a, b) -> bool:
 
 # 1. Extraction accuracy ---------------------------------------------------------------------
 def extraction_accuracy(gold: dict[str, dict], fields: list[ExtractedField]) -> Result:
-    """Field-level match against a hand-labelled gold set. A gold value of null means 'expected missing'.
-    Page agreement is reported but does not change the score."""
+    """Field-level match against a hand-labelled gold set.
+
+    Gold entry keys: value (null = expected missing), status ("not_applicable" = the document says the item
+    does not apply), contains (text fields: phrases that must all appear, case-insensitive), page (reported,
+    never scored), provisional (label not yet verified against the document: shown but excluded from the score)."""
     F = {f.name: f for f in fields}
-    rows, ok = [], 0
+    rows, ok, n = [], 0, 0
     for name, g in gold.items():
         f = F.get(name)
-        got = None if f is None or f.status in (V.MISSING, V.CONFLICT) else f.value
         exp = g.get("value")
-        match = got is None if exp is None else (got is not None and _same(exp, got))
-        ok += match
+        if g.get("status") == "not_applicable":
+            got = None; match = f is not None and f.status == V.NOT_APPLICABLE
+            exp = "not applicable"
+        else:
+            got = None if f is None or f.status in (V.MISSING, V.CONFLICT, V.NOT_APPLICABLE) else f.value
+            if g.get("contains") is not None:
+                match = got is not None and all(p.casefold() in str(got).casefold() for p in g["contains"])
+            elif exp is None:
+                match = got is None
+            else:
+                match = got is not None and _same(exp, got)
+        prov = bool(g.get("provisional"))
+        if not prov:
+            n += 1; ok += match
         rows.append(dict(field=name, expected=exp, got=got, match=match, status=f.status.value if f else "absent",
-                         page_expected=g.get("page"), page_got=f.page if f else None,
+                         provisional=prov, page_expected=g.get("page"), page_got=f.page if f else None,
                          page_match=(g.get("page") is None or (f is not None and f.page == g.get("page")))))
-    score = ok / len(gold) * 100 if gold else None
-    return _res("extraction_accuracy", score, f"{ok}/{len(gold)} gold fields matched", rows)
+    excluded = [r["field"] for r in rows if r["provisional"]]
+    detail = f"{ok}/{n} gold fields matched" + (f"; {len(excluded)} provisional label(s) excluded: {', '.join(excluded)}" if excluded else "")
+    return _res("extraction_accuracy", ok / n * 100 if n else None, detail, rows)
 
 
 # 2. Numerical accuracy ----------------------------------------------------------------------

@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile, File, F
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from app import store
-from app.audit.review import ReviewError
+from app.audit.review import ReviewError, UnknownField
 from app.core.access import Forbidden
 from app.core.models import AuditEvent, Confidentiality, Role
 from app.llm_factory import get_extractor, get_narrator, llm_status
@@ -73,6 +73,12 @@ async def _forbidden(_, e):
     return JSONResponse({"detail": str(e)}, 403)
 
 
+@app.exception_handler(UnknownField)
+async def _unknown(_, e):
+    from fastapi.responses import JSONResponse
+    return JSONResponse({"detail": f"unknown field {e.args[0]}"}, 404)
+
+
 @app.exception_handler(ReviewError)
 async def _review(_, e):
     from fastapi.responses import JSONResponse
@@ -96,7 +102,18 @@ async def upload(case_id: str, doc_type: str = Form(...), source_owner: str = Fo
     c = case(case_id)
     with tempfile.TemporaryDirectory() as t:
         p = Path(t) / Path(file.filename).name
-        p.write_bytes(await file.read())
+        data = await file.read()
+        if not data:
+            raise HTTPException(400, "empty file")
+        if Path(file.filename).suffix.lower() == ".pdf" or data[:5] == b"%PDF-":   # a PDF must open and have pages
+            import fitz
+            try:                                    # from memory: no file handle left locked on failure (Windows)
+                with fitz.open(stream=data, filetype="pdf") as d:
+                    if d.page_count < 1:
+                        raise ValueError("no pages")
+            except Exception:                                                     # noqa: BLE001
+                raise HTTPException(400, "file is not a readable PDF")
+        p.write_bytes(data)
         try:
             d = c.registry.register(p, doc_type, source_owner, confidentiality, version, retrieved_at)
         except ValueError as e:
@@ -111,6 +128,10 @@ def extract(case_id: str, u: User = Depends(user)):
         c.extract(get_extractor())   # None unless IPO_LLM enabled; public docs only (registry gate)
     except StopIteration:
         raise HTTPException(400, "upload an rhp document first")
+    except Exception as e:                                           # noqa: BLE001
+        if type(e).__name__ in ("FileDataError", "EmptyFileError"):   # unreadable PDF that got past ingestion
+            raise HTTPException(400, "the RHP file could not be read as a PDF")
+        raise
     return {"fields": len(c.fields), "llm_extraction": llm_status()["enabled"] and c.registry.llm_allowed(c.rhp_id)}
 
 

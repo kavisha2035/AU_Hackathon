@@ -5,7 +5,7 @@ import Conflicts from "./Conflicts.jsx";
 import Versions from "./Versions.jsx";
 
 const STATUS = {
-  verified: "Verified", low_confidence: "Low conf.", conflict: "Conflict", missing: "Missing", corrected: "Corrected",
+  verified: "Verified", low_confidence: "Low conf.", conflict: "Conflict", missing: "Missing", corrected: "Corrected", not_applicable: "N/A (per RHP)",
 };
 const label = (s) => STATUS[s] || s;
 

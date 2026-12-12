@@ -162,3 +162,39 @@ def test_input_endpoints_validate_and_enforce_roles(api):
     ok = {"allocations": [{"investor": "a", "category": "foreign", "shares": "10", "amount": "100", "shares_30d": "5"}], "qib_shares": "50"}
     assert c.put("/cases/g1/anchor", json=ok, headers=H("reviewer")).status_code == 200
     assert main.CASES["g1"].anchor_allocs[0].shares == D(10) and main.CASES["g1"].qib_shares == D(50)
+
+
+# ---- units: PAT is INR million, shares are a raw count -----------------------------------------
+def test_eps_and_pe_use_consistent_units():
+    from app.pipeline import Case
+    import tempfile, pathlib
+    c = Case("u", "mainboard", pathlib.Path(tempfile.mkdtemp()))
+    mk = lambda n, v: ExtractedField(name=n, value=D(v), doc_id="d", page=1, status=V.VERIFIED)
+    c.fields = [mk("restated_pat_fy26", "508.80"), mk("restated_pat_fy25", "727.57"),
+                mk("post_issue_shares", "57282100"), mk("price_band_upper", "700")]
+    c.session = ReviewSession("u", c.fields)
+    m = {x.metric: x.result for x in c.metrics()}
+    assert abs(m["eps"] - D("508.80") / D("57.2821")) < D("1e-12")      # 8.8824 INR/share (RHP prints diluted EPS 8.88)
+    assert abs(m["pe"] - D("78.80")) < D("0.01")                       # (700 x 57.2821 mn) / 508.80 mn
+    assert abs(m["pat_growth"] - (D("508.80") - D("727.57")) / D("727.57")) < D("1e-9")
+    assert c.fin_inputs()["shares"] == D("57.2821")
+
+
+# ---- upload hardening ---------------------------------------------------------------------------
+def test_empty_and_corrupt_pdf_uploads_rejected_cleanly(api):
+    c, f = api
+    c.post("/cases?case_id=h", headers=H("analyst"))
+    up = lambda name, b: c.post("/cases/h/documents", data={"doc_type": "rhp", "source_owner": "x"}, files={"file": (name, b)}, headers=H("analyst"))
+    assert up("e.pdf", b"").status_code == 400
+    assert up("junk.pdf", b"this is not a pdf").status_code == 400
+    assert up("renamed.bin", b"%PDF-1.4 truncated garbage").status_code == 400
+    assert c.get("/cases/h/documents", headers=H("approver")).json() == []            # nothing registered
+    assert up("ok.pdf", f.read_bytes()).status_code == 200
+
+
+def test_unknown_field_is_404_not_500(api):
+    c, f = api; make_case(c, f)
+    for path, body in (("accept", None), ("correct", {"value": "1", "reason": "x"}), ("acknowledge-citation", {"rationale": "x"})):
+        r = c.post(f"/cases/g1/fields/no_such_field/{path}", headers=H("reviewer"), **({"json": body} if body else {}))
+        assert r.status_code == 404, (path, r.status_code)
+    assert c.post("/cases/g1/fields/no_such_field/comment", params={"text": "t"}, headers=H("reviewer")).status_code == 404

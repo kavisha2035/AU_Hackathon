@@ -12,6 +12,10 @@ class ReviewError(Exception):
     pass
 
 
+class UnknownField(KeyError):
+    """Field name not in this case (API maps it to 404)."""
+
+
 class ReviewSession:
     def __init__(self, case_id: str, source: list[ExtractedField], required_approvals: int = 1):
         self.case_id = case_id
@@ -75,7 +79,7 @@ class ReviewSession:
     def accept(self, name, reviewer: str, role: Role) -> AuditEvent:
         require(role, "accept"); self._visible(name, role)
         f = self.effective(name)
-        if f.value is None:
+        if f.value is None and f.status != V.NOT_APPLICABLE:
             raise ReviewError("cannot accept a field with no value; correct it or leave it missing")
         self.accepted[name] = reviewer
         return self._log(reviewer, "accept", name, f.value, f.value, role=role)
@@ -159,7 +163,7 @@ class ReviewSession:
 
     def _visible(self, name, role):
         if name not in self._source:
-            raise KeyError(name)
+            raise UnknownField(name)
         from app.core.access import can_view
         if not can_view(role, self._source[name].confidentiality):
             raise Forbidden(f"role {role.value} has no clearance for {name}")

@@ -17,6 +17,7 @@ class Role(str, Enum):
 class ValidationStatus(str, Enum):
     VERIFIED = "verified"; LOW_CONFIDENCE = "low_confidence"; CONFLICT = "conflict"
     MISSING = "missing"; CORRECTED = "corrected"
+    NOT_APPLICABLE = "not_applicable"      # the document states the item does not apply (e.g. fresh issue in a 100% OFS)
 
 
 class Label(str, Enum):

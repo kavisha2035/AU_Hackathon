@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from app.core.models import AuditEvent, ComplianceTest, ExtractedField, Role
 from app.extract.extractor import extract_all, load_fields
 from app.extract.llm import LLMClient
-from app.extract.section_index import build_index, build_index_from_text, pages_for
+from app.extract.section_index import build_index, build_index_from_text, pages_for, parse_contents, section_names
 from app.generate.ic_note import build_note, completeness, write_docx, write_pdf
 from app.generate.working import write_working
 from app.ingest.parse import parse_pdf, toc
@@ -56,8 +56,9 @@ class Case:
         path = self.registry.path_of(rhp)
         fields = load_fields()
         quick = parse_pdf(path)                                    # text only, all pages
-        index = build_index(toc(path), len(quick)) if toc(path) else \
-            build_index_from_text({p.page: p.text for p in quick}, sorted({f["rhp_section"] for f in fields}))
+        texts = {p.page: p.text for p in quick}
+        index = (build_index(toc(path), len(quick)) if toc(path) else None) or parse_contents(texts) or \
+            build_index_from_text(texts, sorted({n for f in fields for n in section_names(f["rhp_section"])}))
         need = sorted({p for f in fields for p in pages_for(index, f["rhp_section"])})
         parsed = {p.page: p for p in parse_pdf(path, pages=need, with_tables=True)}   # tables only where needed
         self.index, self.rhp_id = index, rhp
@@ -83,10 +84,16 @@ class Case:
                                                   pol.checksum if pol else None)
         return self.tests
 
+    def fin_inputs(self) -> dict:
+        """Calculation inputs in ONE consistent unit system: INR million for money, MILLIONS for share counts,
+        INR for price. (The RHP gives PAT in INR mn and shares as a raw count; dividing one by the other
+        directly would be wrong by a factor of 1,000,000.) Missing fields stay None => 'input missing'."""
+        sh = self._val("post_issue_shares")
+        return {"pat": self._val("restated_pat_fy26"), "prev_pat": self._val("restated_pat_fy25"),
+                "shares": None if sh is None else sh / D(1_000_000), "price": self._val("price_band_upper")}
+
     def metrics(self):
-        v = {"pat": self._val("restated_pat_fy26"), "shares": self._val("post_issue_shares"),
-             "price": self._val("price_band_upper")}
-        return standard_pack(v, "FY26")
+        return standard_pack(self.fin_inputs(), "FY26")
 
     def has_confidential(self) -> bool:
         from app.core.models import Confidentiality as C
@@ -124,8 +131,7 @@ class Case:
         flds, mets, exc = self.effective_fields(), self.metrics(), self.exceptions()
         anchor = analyse(self.anchor_allocs, self.qib_shares) if self.anchor_allocs else None
         v = self.session.version; out = self.root / f"v{v}"; out.mkdir(exist_ok=True)
-        fin = {"pat": self._val("restated_pat_fy26"), "shares": self._val("post_issue_shares"),
-               "price": self._val("price_band_upper")}
+        fin = self.fin_inputs()
         e = self.exposure
         limits = {"issuer": (e.issuer_existing, e.issuer_limit), "annual_ipo": (e.annual_ipo_existing, e.annual_ipo_limit),
                   "capmkt": (e.capmkt_existing, e.capmkt_limit)}

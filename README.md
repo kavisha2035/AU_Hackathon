@@ -14,11 +14,13 @@ Outputs per approved version: `IPO_Working.xlsx` (live formulas), IC Note (`.doc
 
 ## Status (read this first)
 
-Built and tested end to end on a **synthetic** RHP. Not yet run on the real Tonbo pack. Known gaps:
+Built and tested end to end on a synthetic RHP, and **extraction has been run on the real Tonbo RHP** (554 pages, no PDF outline) against the hand-labelled gold set: 8 of 8 scored fields match with deterministic rules only, no LLM. Not yet run on the rest of the Tonbo pack (anchor letter, ads, exposure summary, policy) or with a live LLM. Known gaps:
 
 - Policy rules in `config/policy/rules.yaml` are placeholders (clause refs `TBD`, no checksum, unverified). **While unverified, every policy result is forced to MANUAL_REVIEW.** A human must fill clauses from the scanned policy and set the checksum.
 - Parsers for anchor letter, NSE snapshots, ads, exposure summary, ratings and policy do not exist yet. Exposure, ratings and anchor allocations are entered by a reviewer/approver through `PUT /cases/{id}/exposure`, `/ratings`, `/anchor` (API only, no UI form yet), as are conflict observations and bid scenarios.
-- Per-period fields (restated PAT) find their column from the table header (FY24, FY 2024, 2023-24, "March 31, 2024"). If the header is missing or ambiguous the table parser abstains rather than guess; set `col:` in `config/mandatory_fields.yaml` to force a column. Untested on real RHP tables.
+- Section index: PDF outline if present, else the printed contents page (printed page numbers are converted to PDF pages), else a heading scan. Per-period fields (restated PAT) read their column from the table header (FY24, FY 2024, 2023-24, "March 31, 2024"); a part-year column such as "period ended June 30, 2026" is never taken for a fiscal year. Statements without ruling lines (as in the Tonbo RHP) are read from text rows. If a header is missing or ambiguous the parsers abstain rather than guess; set `col:` to force a column.
+- The field catalogue is still 9 starter fields. Only 9 of them have gold labels, and `public_shareholding_post_issue` has none that can be checked: the gold value 48,939,500 does not appear in the RHP, so it is marked provisional and excluded from the score.
+- Units: money is INR million and share counts are converted to millions before ratios (EPS, P/E), because the RHP prints PAT in INR mn and shares as a raw count.
 - Auth is a header stub (`X-User`, `X-Role`); the audit log records the role used, but nothing verifies who the caller is. Cases are saved as JSON under `data/cases/<id>/state.json` after every change and reloaded on start (no database, not encrypted). **Do not use for real data until SSO and proper storage are added.**
 - Excel formulas are verified with a pure-Python evaluator (`pip install -e ".[xlcheck]"`; those tests skip otherwise) against the calc engine, including missing-input, zero and negative-denominator flags. They have not been opened in real Excel. OCR engines are optional and untested.
 - The LLM paths have only been tested with fakes, never against the live API.
@@ -107,17 +109,20 @@ python -m pytest -q
 Scores the seven evaluation criteria (extraction, numerical, traceability, policy, completeness, productivity, usability).
 
 ```bash
-python -m app.benchmark.run benchmark/demo/spec.yaml --out benchmark/out          # deterministic only
+python -m app.benchmark.run benchmark/demo/spec.yaml --out benchmark/out          # synthetic pack, deterministic only
+python -m app.benchmark.run benchmark/tonbo/spec.yaml --out benchmark/out_tonbo   # real Tonbo RHP (place Red-Herring-Prospectus.pdf at the repo root; not committed)
 python -m app.benchmark.run benchmark/demo/spec.yaml --out benchmark/out_llm --llm   # with LLMs (needs env above)
 ```
 
-Exit code 1 if any measured criterion misses target; 2 if `--llm` is requested but unconfigured. The demo pack is synthetic and is expected to miss some targets. For the real run, add the Tonbo documents, a hand-labelled gold set and the bank's sample IPO Working/IC Note to a new spec. See `benchmark/README.md`.
+Exit code 1 if any measured criterion misses target; 2 if `--llm` is requested but unconfigured. Criteria without inputs (numerical, policy, productivity on the Tonbo spec) are reported NOT MEASURED, not scored. Completeness on an RHP-only run is low by nature: price band, valuation and anchor need later documents. The demo pack is synthetic and is expected to miss some targets.
+
+Gold labels come from a workbook: `python -m app.benchmark.gold_import Gold.xlsx benchmark/tonbo/gold.yaml`, then add `contains` phrases for text fields and PDF `page`s by hand (the workbook cites printed page numbers; the system cites PDF pages, printed + 5 for this RHP). For the real run, add the Tonbo documents, a hand-labelled gold set and the bank's sample IPO Working/IC Note to a new spec. See `benchmark/README.md`.
 
 ## Configuration
 
 | File | Content |
 |---|---|
-| `config/mandatory_fields.yaml` | Fields to extract, aliases, units, periods, RHP section |
+| `config/mandatory_fields.yaml` | Fields to extract: aliases, units, periods, `rhp_section` (one title or a list), `patterns` (regex, group 1 = value, a `[●]` capture means "not disclosed"), `na_patterns` (document says it does not apply), `tables`/`rules: false` to switch a source off |
 | `config/ic_note_template.yaml` | IC Note sections per IPO type (Mainboard/SME), placeholders, RHP context sections |
 | `config/ipo_types.yaml` | IPO type settings |
 | `config/policy/rules.yaml` | Versioned policy rules; must be human-verified and checksummed |

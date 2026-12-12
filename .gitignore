@@ -18,3 +18,6 @@ ipo_copilot/benchmark/out*/
 /build/
 /render/
 /make_deck.py
+
+# large public filing used by the Tonbo benchmark (place at the repository root to run it)
+/Red-Herring-Prospectus.pdf
