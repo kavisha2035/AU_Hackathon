@@ -51,6 +51,7 @@ def test_working_formulas(tmp_path):
     wb = load_workbook(p)
     assert wb.sheetnames == ["Extracted", "Financials", "Scenarios", "Policy", "Anchor", "Exceptions", "Sources"]
     f = wb["Financials"][cells["pat_margin"].split("!")[1]].value
-    assert f.startswith("=IFERROR(") and "/" in f                      # live formula, not a pasted number
+    assert f.startswith("=") and "/" in f and "$B$" in f             # live formula over input cells, not a pasted number
+    assert "division by zero" in f and "negative denominator" in f and "input missing" in f
     s = wb["Scenarios"]
     assert s["D3"].value.startswith("=IF(") and wb["Financials"]["B2"].value == 200.0

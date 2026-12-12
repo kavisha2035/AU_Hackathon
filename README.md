@@ -17,10 +17,10 @@ Outputs per approved version: `IPO_Working.xlsx` (live formulas), IC Note (`.doc
 Built and tested end to end on a **synthetic** RHP. Not yet run on the real Tonbo pack. Known gaps:
 
 - Policy rules in `config/policy/rules.yaml` are placeholders (clause refs `TBD`, no checksum, unverified). **While unverified, every policy result is forced to MANUAL_REVIEW.** A human must fill clauses from the scanned policy and set the checksum.
-- Parsers for anchor letter, NSE snapshots, ads, exposure summary, ratings and policy do not exist yet. Those inputs are entered through the API/UI by hand.
-- Restated-PAT style (per-period) fields need a table column set in `config/mandatory_fields.yaml` (`col:`) or they come only from the LLM.
-- Auth is a header stub (`X-User`, `X-Role`). Cases are held in memory and files under `data/cases/`; there is no database. **Do not use for real data until SSO and persistence are added.**
-- Excel formulas have not been evaluated here (no Excel/LibreOffice). OCR engines are optional and untested.
+- Parsers for anchor letter, NSE snapshots, ads, exposure summary, ratings and policy do not exist yet. Exposure, ratings and anchor allocations are entered by a reviewer/approver through `PUT /cases/{id}/exposure`, `/ratings`, `/anchor` (API only, no UI form yet), as are conflict observations and bid scenarios.
+- Per-period fields (restated PAT) find their column from the table header (FY24, FY 2024, 2023-24, "March 31, 2024"). If the header is missing or ambiguous the table parser abstains rather than guess; set `col:` in `config/mandatory_fields.yaml` to force a column. Untested on real RHP tables.
+- Auth is a header stub (`X-User`, `X-Role`); the audit log records the role used, but nothing verifies who the caller is. Cases are saved as JSON under `data/cases/<id>/state.json` after every change and reloaded on start (no database, not encrypted). **Do not use for real data until SSO and proper storage are added.**
+- Excel formulas are verified with a pure-Python evaluator (`pip install -e ".[xlcheck]"`; those tests skip otherwise) against the calc engine, including missing-input, zero and negative-denominator flags. They have not been opened in real Excel. OCR engines are optional and untested.
 - The LLM paths have only been tested with fakes, never against the live API.
 
 ## Requirements
@@ -70,7 +70,7 @@ Production-style UI: `npm run build` then serve `frontend/dist`.
 5. **Exceptions**: open high/critical items block approval. Unverified citations must be acknowledged by a second user.
 6. **Generate** then **Approve** (approver role). Versions, diff and audit are in the "Versions and audit" panel.
 
-Switch role and user from the header selectors. Roles: analyst, reviewer, approver. Confidential fields are masked by role.
+Switch role and user from the header selectors. Roles: analyst, reviewer, approver. Confidential fields are masked by role, and so are results derived from the confidential exposure summary (utilisation, headroom, limits). When a case holds confidential data, generated files can only be downloaded by a role cleared for it (approver). Create a case with `approvals_required=2` (up to 5) to require that many different approvers before a version is approved; any change after a partial sign-off resets the sign-offs.
 
 ### Optional: LLM features
 
@@ -91,7 +91,7 @@ export IPO_LLM=anthropic ANTHROPIC_API_KEY=...              # macOS/Linux
 Rules that hold regardless of settings:
 - Only documents marked **public** are sent (RHP excerpts). The policy extract and exposure summary are CONFIDENTIAL and never appear in any prompt.
 - The narrative LLM sees placeholder *names* and public context, never values. Code fills the numbers. A guard rejects drafts containing figures, magnitude words or investment-decision language, then retries once; failures leave the section for a human.
-- Extraction results are cross-checked against the table parser; disagreement is a conflict for the reviewer. Every AI draft is audit-logged as `ai_narrative`.
+- Extraction makes one call per RHP section (not per field). Results are cross-checked against the table parser; disagreement is a conflict for the reviewer. Every AI draft is audit-logged as `ai_narrative`.
 - `GET /llm/status` shows whether it is enabled.
 
 ## Tests

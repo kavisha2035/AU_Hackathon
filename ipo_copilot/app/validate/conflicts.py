@@ -60,7 +60,7 @@ def detect(observations: list[Observation], tol: dict[str, Decimal] | None = Non
 
 
 def resolve(c: Conflict, chosen_index: int, reviewer: str, rationale: str,
-            version: int = 1, now: datetime | None = None) -> AuditEvent:
+            version: int = 1, now: datetime | None = None, role: str | None = None) -> AuditEvent:
     """Record reviewer's pick (value, rationale, source, timestamp). Rationale required."""
     if not rationale or not rationale.strip():
         raise ValueError("rationale is required to resolve a conflict")
@@ -70,7 +70,7 @@ def resolve(c: Conflict, chosen_index: int, reviewer: str, rationale: str,
     c.chosen, c.rationale, c.reviewer, c.resolved_at, c.resolved = \
         c.observations[chosen_index], rationale.strip(), reviewer, now, True
     o = c.chosen
-    return AuditEvent(actor=reviewer, action="resolve_conflict", timestamp=now, field=c.field,
+    return AuditEvent(actor=reviewer, action="resolve_conflict", timestamp=now, field=c.field, role=role,
                       before=" | ".join(f"{x.doc_id}:{x.value}" for x in c.observations),
                       after=f"{o.doc_id} p{o.page}: {o.value}", reason=rationale.strip(), version=version)
 

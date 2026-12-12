@@ -7,18 +7,35 @@ from openpyxl.styles import Font
 from app.core.models import ComplianceTest, ExtractedField, Label
 
 INPUTS = ["revenue", "ebitda", "pat", "total_debt", "net_worth", "ebit", "capital_employed", "shares", "price",
-          "prev_revenue", "cash"]
-RATIOS = [  # name, formula template using {cell}
-    ("ebitda_margin", "ebitda", "revenue", "{ebitda}/{revenue}"),
-    ("pat_margin", "pat", "revenue", "{pat}/{revenue}"),
-    ("revenue_growth", "prev_revenue", "prev_revenue", "({revenue}-{prev_revenue})/{prev_revenue}"),
-    ("debt_to_equity", "total_debt", "net_worth", "{total_debt}/{net_worth}"),
-    ("roe", "pat", "net_worth", "{pat}/{net_worth}"),
-    ("roce", "ebit", "capital_employed", "{ebit}/{capital_employed}"),
-    ("eps", "pat", "shares", "{pat}/{shares}"),
-    ("post_issue_mcap", "price", "shares", "{price}*{shares}"),
-    ("pe", "price", "pat", "({price}*{shares})/{pat}"),
+          "prev_revenue", "prev_pat", "cash"]
+# name, input keys that must be present, denominator template (None = no division), numerator/expression template
+RATIOS = [
+    ("ebitda_margin", ["ebitda", "revenue"], "{revenue}", "{ebitda}/{revenue}"),
+    ("pat_margin", ["pat", "revenue"], "{revenue}", "{pat}/{revenue}"),
+    ("revenue_growth", ["revenue", "prev_revenue"], "{prev_revenue}", "({revenue}-{prev_revenue})/{prev_revenue}"),
+    ("pat_growth", ["pat", "prev_pat"], "{prev_pat}", "({pat}-{prev_pat})/{prev_pat}"),
+    ("debt_to_equity", ["total_debt", "net_worth"], "{net_worth}", "{total_debt}/{net_worth}"),
+    ("roe", ["pat", "net_worth"], "{net_worth}", "{pat}/{net_worth}"),
+    ("roce", ["ebit", "capital_employed"], "{capital_employed}", "{ebit}/{capital_employed}"),
+    ("eps", ["pat", "shares"], "{shares}", "{pat}/{shares}"),
+    ("post_issue_mcap", ["price", "shares"], None, "{price}*{shares}"),
+    ("pe", ["price", "shares", "pat"], "{pat}", "({price}*{shares})/{pat}"),
+    ("price_to_book", ["price", "shares", "net_worth"], "{net_worth}", "({price}*{shares})/{net_worth}"),
+    ("ev_to_ebitda", ["price", "shares", "total_debt", "cash", "ebitda"], "{ebitda}",
+     "({price}*{shares}+{total_debt}-{cash})/{ebitda}"),
+    ("ev_to_sales", ["price", "shares", "total_debt", "cash", "revenue"], "{revenue}",
+     "({price}*{shares}+{total_debt}-{cash})/{revenue}"),
 ]
+
+
+def ratio_formula(req: list[str], den: str | None, expr: str, cell: dict[str, str]) -> str:
+    """Same flags as the Python engine: missing input, division by zero, negative denominator. Never a number."""
+    body = expr.format(**cell)
+    if den is not None:
+        d = den.format(**cell)
+        body = f'IF({d}=0,"division by zero",IF({d}<0,"negative denominator",{body}))'
+    miss = ",".join(f'{cell[k]}=""' for k in req)
+    return f'=IF(OR({miss}),"input missing",{body})'
 
 
 def _num(v):
@@ -43,10 +60,10 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
         fs.cell(i, 3, Label.FACT.value); cell[k] = f"$B${i}"
     r0 = len(INPUTS) + 4; fs.cell(r0 - 1, 1, "metric").font = b; fs.cell(r0 - 1, 2, "result (live formula)").font = b
     out = {}
-    for j, (name, _, _, tpl) in enumerate(RATIOS):
+    for j, (name, req, den, tpl) in enumerate(RATIOS):
         r = r0 + j
         fs.cell(r, 1, name)
-        fs.cell(r, 2, '=IFERROR(' + tpl.format(**cell) + ',"input missing / div0")')
+        fs.cell(r, 2, ratio_formula(req, den, tpl, cell))
         fs.cell(r, 3, Label.CALC.value); out[name] = f"Financials!B{r}"
 
     sc = wb.create_sheet("Scenarios")

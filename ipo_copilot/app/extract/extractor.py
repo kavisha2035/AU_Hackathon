@@ -25,7 +25,8 @@ def _as_value(spec, raw):
 
 
 def extract_field(spec: dict, doc_id: str, parsed: dict[int, ParsedPage], index: list[Section],
-                  llm: LLMClient | None, llm_allowed: bool, col: int | None = None) -> ExtractedField:
+                  llm: LLMClient | None, llm_allowed: bool, col: int | None = None,
+                  prefetched: dict | None = None) -> ExtractedField:
     base = dict(name=spec["name"], unit=spec.get("unit"), period=spec.get("period"),
                 doc_id=doc_id, critical=spec.get("critical", False))
     pages = [p for p in pages_for(index, spec["rhp_section"]) if p in parsed]
@@ -35,14 +36,17 @@ def extract_field(spec: dict, doc_id: str, parsed: dict[int, ParsedPage], index:
 
     cands = []
     col = spec.get("col", col)
-    # A period-specific field needs an explicit table column; otherwise a table hit could be the wrong year.
-    table_ok = not (spec.get("period") and col is None)
-    if spec.get("type", "number") == "number" and table_ok:
-        for t in find_in_tables(sel, spec["aliases"], col)[:1]:
+    # A period-specific field uses an explicit `col`, else the column whose header names that period.
+    # If neither identifies the year, the table parser abstains (a hit could be the wrong year).
+    if spec.get("type", "number") == "number":
+        for t in find_in_tables(sel, spec["aliases"], col, spec.get("period"))[:1]:
             cands.append({"source": "table", **t})
     if llm is not None and llm_allowed:   # public documents only
         try:
-            r = llm.extract(spec["name"], ", ".join(spec["aliases"]), {p: parsed[p].text for p in pages})
+            if prefetched is not None:       # answered by a per-section batch call
+                r = prefetched.get(spec["name"])
+            else:
+                r = llm.extract(spec["name"], ", ".join(spec["aliases"]), {p: parsed[p].text for p in pages})
         except Exception:      # provider outage / bad response: fall back to the table parser, never crash extraction
             r = None
         try:
@@ -74,8 +78,26 @@ def extract_field(spec: dict, doc_id: str, parsed: dict[int, ParsedPage], index:
                           confidence=conf, status=st, candidates=serial)
 
 
+def _batch_by_section(fields, parsed, index, llm) -> dict:
+    """One LLM call per RHP section (all of that section's fields at once). A failed call yields no
+    LLM answers for that section, so those fields fall back to the table parser; there is no per-field retry storm."""
+    out: dict = {}
+    for sec in dict.fromkeys(f["rhp_section"] for f in fields):
+        pages = [p for p in pages_for(index, sec) if p in parsed]
+        specs = [f for f in fields if f["rhp_section"] == sec]
+        if not pages:
+            continue
+        try:
+            res = llm.extract_batch([(f["name"], ", ".join(f["aliases"])) for f in specs], {p: parsed[p].text for p in pages})
+        except Exception:                                   # noqa: BLE001
+            res = {}
+        out.update({f["name"]: (res or {}).get(f["name"]) for f in specs})
+    return out
+
+
 def extract_all(fields: list[dict], doc_id, parsed, index, llm, llm_allowed) -> list[ExtractedField]:
-    return [extract_field(s, doc_id, parsed, index, llm, llm_allowed) for s in fields]
+    pre = _batch_by_section(fields, parsed, index, llm) if (llm is not None and llm_allowed and hasattr(llm, "extract_batch")) else None
+    return [extract_field(s, doc_id, parsed, index, llm, llm_allowed, prefetched=pre) for s in fields]
 
 
 def exception_queue(records: list[ExtractedField]) -> dict:

@@ -1,23 +1,45 @@
 """FastAPI layer. Auth is a stub: X-User and X-Role headers (replace with SSO before real use)."""
 from __future__ import annotations
-import tempfile
-from datetime import datetime
+import re, tempfile
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from app import store
 from app.audit.review import ReviewError
 from app.core.access import Forbidden
-from app.core.models import Confidentiality, Role
+from app.core.models import AuditEvent, Confidentiality, Role
 from app.llm_factory import get_extractor, get_narrator, llm_status
 from app.pipeline import Case
 from app.policy.rating import Rating
-from app.policy.runner import Scenario
+from app.policy.runner import Exposure, Scenario
 
-app = FastAPI(title="IPO Copilot")
 CASES: dict[str, Case] = {}
 DATA = Path("data/cases")
+
+
+@asynccontextmanager
+async def lifespan(_):
+    CASES.update(store.load_all(DATA))          # cases survive a restart
+    yield
+
+
+app = FastAPI(title="IPO Copilot", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def persist_after_change(request, call_next):
+    """Save the touched case after every successful state-changing request."""
+    resp = await call_next(request)
+    if request.method != "GET" and resp.status_code < 400:
+        m = re.match(r"^/cases/([^/]+)", request.url.path)
+        cid = m.group(1) if m else request.query_params.get("case_id")
+        if cid in CASES:
+            store.save_case(CASES[cid])
+    return resp
 
 
 class User(BaseModel):
@@ -58,11 +80,13 @@ async def _review(_, e):
 
 
 @app.post("/cases")
-def create_case(case_id: str, ipo_type: str = "mainboard", u: User = Depends(user)):
+def create_case(case_id: str, ipo_type: str = "mainboard", approvals_required: int = 1, u: User = Depends(user)):
     if ipo_type not in ("mainboard", "sme"):
         raise HTTPException(400, "ipo_type must be mainboard or sme")
-    CASES[case_id] = Case(case_id, ipo_type, DATA / case_id)
-    return {"case_id": case_id, "ipo_type": ipo_type}
+    if not 1 <= approvals_required <= 5:
+        raise HTTPException(400, "approvals_required must be 1-5")
+    CASES[case_id] = Case(case_id, ipo_type, DATA / case_id, approvals_required=approvals_required)
+    return {"case_id": case_id, "ipo_type": ipo_type, "approvals_required": approvals_required}
 
 
 @app.post("/cases/{case_id}/documents")
@@ -174,21 +198,21 @@ def scenarios(case_id: str, body: list[Scen], u: User = Depends(user)):
 
 @app.post("/cases/{case_id}/policy/run")
 def policy(case_id: str, u: User = Depends(user)):
-    c = live(case_id); tests = c.run_policy()
-    return {"blocked": c.policy_blocked, "tests": tests}
+    c = live(case_id); c.run_policy()
+    return {"blocked": c.policy_blocked, "tests": c.tests_for(u.role)}
 
 
 @app.get("/cases/{case_id}/exceptions")
 def exceptions(case_id: str, u: User = Depends(user)):
     c = case(case_id)
-    return c.exceptions() if c.session else []
+    return c.exceptions(u.role) if c.session else []
 
 
 @app.post("/cases/{case_id}/generate")
 def generate(case_id: str, u: User = Depends(user)):
     from app.core.access import require
     require(u.role, "accept")
-    c = live(case_id); out = c.generate(u.name, get_narrator())
+    c = live(case_id); out = c.generate(u.name, get_narrator(), u.role)
     return {"version": c.session.version, "files": list(out), "completeness_pct": c.completeness,
             "ai_narrative": llm_status()["enabled"]}
 
@@ -205,6 +229,9 @@ def output(case_id: str, name: str, u: User = Depends(user)):
     p = c.outputs.get(name)
     if not p:
         raise HTTPException(404, "generate outputs first")
+    from app.core.access import can_view
+    if c.has_confidential() and not can_view(u.role, Confidentiality.CONFIDENTIAL):
+        raise Forbidden(f"role {u.role.value} may not download outputs that contain confidential exposure data")
     return FileResponse(p)
 
 
@@ -295,7 +322,7 @@ def resolve_conflict(case_id: str, field: str, body: Resolution, u: User = Depen
     if k is None:
         raise HTTPException(404, "no such conflict")
     try:
-        ev = cf.resolve(k, body.chosen_index, u.name, body.rationale)
+        ev = cf.resolve(k, body.chosen_index, u.name, body.rationale, role=u.role.value)
     except (ValueError, IndexError) as e:
         raise ReviewError(str(e))
     c.session.record_event(ev)
@@ -311,3 +338,62 @@ def list_outputs(case_id: str, u: User = Depends(user)):
 def llm_state(u: User = Depends(user)):
     """Never returns keys; shows whether AI narrative is on and whether a private endpoint is configured."""
     return llm_status()
+
+
+# ---- inputs that have no document parser yet: entered by a reviewer/approver
+class ExposureIn(BaseModel):
+    issuer_existing: Decimal | None = None; annual_ipo_existing: Decimal | None = None
+    capmkt_existing: Decimal | None = None; industry_group_existing: Decimal | None = None
+    issuer_limit: Decimal | None = None; annual_ipo_limit: Decimal | None = None; capmkt_limit: Decimal | None = None
+
+
+@app.put("/cases/{case_id}/exposure")
+def set_exposure(case_id: str, body: ExposureIn, u: User = Depends(user)):
+    """Capital-market exposure summary figures (INR). CONFIDENTIAL: never echoed back, never sent to an LLM."""
+    from app.core.access import require
+    require(u.role, "enter_scenario")
+    vals = body.model_dump()
+    if any(v is not None and v < 0 for v in vals.values()):
+        raise HTTPException(400, "exposure figures cannot be negative")
+    c = case(case_id); c.exposure = Exposure(**vals)
+    c.session and c.session.record_event(AuditEvent(actor=u.name, role=u.role.value, action="enter_exposure",
+        timestamp=datetime.now(timezone.utc), reason=f"{sum(v is not None for v in vals.values())} exposure figures entered"))
+    return {"entered": sum(v is not None for v in vals.values())}
+
+
+class RatingIn(BaseModel):
+    grade: str; outlook: str; entity: str; agency: str = ""
+
+
+@app.put("/cases/{case_id}/ratings")
+def set_ratings(case_id: str, body: list[RatingIn], u: User = Depends(user)):
+    from app.core.access import require
+    require(u.role, "enter_scenario")
+    if any(r.entity not in ("issuer", "facility") for r in body):
+        raise HTTPException(400, "entity must be issuer or facility")
+    case(case_id).ratings = [Rating(r.grade.strip(), r.outlook.strip().lower(), r.entity, r.agency) for r in body]
+    return {"ratings": len(body)}
+
+
+class AllocationIn(BaseModel):
+    investor: str; category: str; shares: Decimal; amount: Decimal
+    shares_30d: Decimal = Decimal(0); shares_90d: Decimal = Decimal(0)
+
+
+class AnchorIn(BaseModel):
+    allocations: list[AllocationIn]; qib_shares: Decimal | None = None
+
+
+@app.put("/cases/{case_id}/anchor")
+def set_anchor(case_id: str, body: AnchorIn, u: User = Depends(user)):
+    from app.calc.anchor import CATEGORIES, Allocation
+    from app.core.access import require
+    require(u.role, "enter_scenario")
+    bad = [a.category for a in body.allocations if a.category not in CATEGORIES]
+    if bad:
+        raise HTTPException(400, f"unknown category {bad[0]}; use one of {list(CATEGORIES)}")
+    if any(a.shares < 0 or a.amount < 0 or a.shares_30d + a.shares_90d > a.shares for a in body.allocations):
+        raise HTTPException(400, "negative figures, or locked shares exceed allotted shares")
+    c = case(case_id)
+    c.anchor_allocs = [Allocation(**a.model_dump()) for a in body.allocations]; c.qib_shares = body.qib_shares
+    return {"allocations": len(c.anchor_allocs)}

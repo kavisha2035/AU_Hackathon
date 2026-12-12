@@ -21,6 +21,9 @@ from app.validate.report import build_report, write_xlsx
 
 D = Decimal
 
+# Policy results computed from the (CONFIDENTIAL) capital-market exposure summary.
+EXPOSURE_RULES = {"ISSUER_LIMIT", "ANNUAL_IPO_LIMIT", "CAPMKT_EXPOSURE_LIMIT", "INDUSTRY_GROUP_MAX"}
+
 
 @dataclass
 class Case:
@@ -41,6 +44,7 @@ class Case:
     outputs: dict[str, Path] = field(default_factory=dict)
     index: list = field(default_factory=list)
     rhp_id: str | None = None
+    approvals_required: int = 1
 
     def __post_init__(self):
         self.root = Path(self.root); self.root.mkdir(parents=True, exist_ok=True)
@@ -58,7 +62,7 @@ class Case:
         parsed = {p.page: p for p in parse_pdf(path, pages=need, with_tables=True)}   # tables only where needed
         self.index, self.rhp_id = index, rhp
         self.fields = extract_all(fields, rhp, parsed, index, llm, self.registry.llm_allowed(rhp))
-        self.session = ReviewSession(self.case_id, self.fields)
+        self.session = ReviewSession(self.case_id, self.fields, self.approvals_required)
         return self.fields
 
     def effective_fields(self) -> list[ExtractedField]:
@@ -84,8 +88,23 @@ class Case:
              "price": self._val("price_band_upper")}
         return standard_pack(v, "FY26")
 
-    def exceptions(self) -> list[dict]:
-        return build_report(self.effective_fields(), self.conflicts, self.registry, self.metrics(), self.tests)
+    def has_confidential(self) -> bool:
+        from app.core.models import Confidentiality as C
+        return any(v is not None for v in vars(self.exposure).values()) or \
+            any(d.confidentiality == C.CONFIDENTIAL for d in self.registry.docs.values())
+
+    def tests_for(self, role: Role) -> list[ComplianceTest]:
+        """Policy results as the role may see them: numbers derived from confidential exposure data are masked."""
+        from app.core.access import MASK, can_view
+        from app.core.models import Confidentiality as C
+        if can_view(role, C.CONFIDENTIAL):
+            return self.tests
+        return [t.model_copy(update=dict(actual=MASK if t.actual else t.actual, threshold=MASK, note=MASK if t.note else t.note))
+                if t.rule_id in EXPOSURE_RULES else t for t in self.tests]
+
+    def exceptions(self, role: Role | None = None) -> list[dict]:
+        tests = self.tests if role is None else self.tests_for(role)
+        return build_report(self.effective_fields(), self.conflicts, self.registry, self.metrics(), tests)
 
     # ---- narrative context: PUBLIC RHP excerpts only
     def context_for(self, section: str, max_pages: int = 12, max_chars: int = 12000) -> str | None:
@@ -100,8 +119,8 @@ class Case:
         return "\n".join(f"[p{p.page}] {p.text.strip()}" for p in parsed)[:max_chars] or None
 
     # ---- step 5/6: regenerate outputs from the frozen snapshot
-    def generate(self, actor: str, llm=None) -> dict[str, Path]:
-        self.session.regenerate(actor)
+    def generate(self, actor: str, llm=None, role=None) -> dict[str, Path]:
+        self.session.regenerate(actor, role)
         flds, mets, exc = self.effective_fields(), self.metrics(), self.exceptions()
         anchor = analyse(self.anchor_allocs, self.qib_shares) if self.anchor_allocs else None
         v = self.session.version; out = self.root / f"v{v}"; out.mkdir(exist_ok=True)

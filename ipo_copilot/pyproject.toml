@@ -9,6 +9,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest", "httpx"]
 ocr = ["paddleocr", "pytesseract"]
+xlcheck = ["formulas"]       # lets tests evaluate the Excel formulas without Excel/LibreOffice
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 [tool.setuptools.packages.find]

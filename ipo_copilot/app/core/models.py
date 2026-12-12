@@ -58,5 +58,6 @@ class ComplianceTest(BaseModel):
 
 class AuditEvent(BaseModel):
     actor: str; action: str; timestamp: datetime; field: str | None = None
+    role: str | None = None            # role the actor used for this action (None for system/AI events)
     before: str | None = None; after: str | None = None
     reason: str | None = None; version: int = 1
