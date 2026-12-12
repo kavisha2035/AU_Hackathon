@@ -15,6 +15,7 @@ FIELDS = dict(pat="restated_pat_fy26", prev_pat="restated_pat_fy25", shares="pos
 
 
 def F(name, v, st=V.VERIFIED, **kw):
+    kw.setdefault("period", name[-4:].upper() if "_fy" in name else None)
     return ExtractedField(name=name, value=None if v is None else D(str(v)), unit="x", doc_id="rhp-001", page=3, status=st,
                           confidence=kw.pop("confidence", 0.9), **kw)
 
@@ -90,8 +91,10 @@ def test_missing_beats_unverified_but_still_lists_the_unverified_input():
 
 def test_inputs_with_no_mapped_field_are_reported_missing_with_a_reason():
     ms = by(case_with(good()).metrics())
-    m = ms["roe"]                                                       # needs net_worth: not mapped to any field
-    assert m.result is None and m.status == "not_calculated" and "net_worth" in m.status_reason and "no extracted field is mapped" in m.status_reason
+    m = ms["roe"]                                                       # net_worth is mapped, but its field was not extracted
+    assert m.result is None and m.status == "not_calculated" and "net_worth <- net_worth_fy26" in m.status_reason and "field not extracted" in m.status_reason
+    r = ms["roce"]                                                      # capital_employed has no extracted field at all
+    assert r.result is None and "capital_employed" in r.status_reason and "no extracted field is mapped" in r.status_reason
 
 
 def test_division_by_zero_is_not_calculated_with_that_reason():

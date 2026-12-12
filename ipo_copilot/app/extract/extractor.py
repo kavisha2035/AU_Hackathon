@@ -11,6 +11,7 @@ from app.extract.section_index import Section, pages_for, section_names
 from app.extract.table_parser import find_in_tables, parse_number
 from app.extract.text_rows import find_in_text_rows, find_patterns
 from app.extract.units import convert, detect_unit_near, is_money_unit
+from app.calc.periods import label_months
 from app.ingest.parse import ParsedPage
 
 CONF_VERIFIED, CONF_SINGLE, CONF_LOW = 0.97, 0.80, 0.40
@@ -145,8 +146,14 @@ def extract_field(spec: dict, doc_id: str, parsed: dict[int, ParsedPage], index:
             st, conf = V.LOW_CONFIDENCE, min(conf, CONF_LOW)
             unit_note = (f"ambiguous units on the page ({', '.join(info.found)}); confirm the unit" if info.status == "ambiguous"
                          else f"no unit statement found on p{c['page']} or the preceding pages; confirm the unit")
+    pm, pb = None, None
+    if typ == "number" and spec.get("period"):
+        pm = c.get("period_months")                      # read from the column header of the matched cell
+        pb = "header" if pm else None
+        if pm is None:
+            pm = label_months(spec["period"]); pb = "label" if pm else None
     return ExtractedField(**base, value=value, page=c["page"], excerpt=c["excerpt"], confidence=conf, status=st,
-                          candidates=serial, source_unit=src_unit, unit_note=unit_note)
+                          candidates=serial, source_unit=src_unit, unit_note=unit_note, period_months=pm, period_basis=pb)
 
 
 def _batch_by_section(fields, parsed, index, llm) -> dict:

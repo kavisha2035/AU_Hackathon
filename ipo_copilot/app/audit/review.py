@@ -1,7 +1,7 @@
 """Reviewer workflow, versioning and audit. Source records are NEVER mutated: corrections live in an
 overlay, every action is an AuditEvent, and each version keeps a frozen snapshot for diffs."""
 from __future__ import annotations
-import csv, json
+import csv, hashlib, json
 from datetime import datetime, timezone
 from pathlib import Path
 from app.core.access import Forbidden, mask, require
@@ -30,6 +30,8 @@ class ReviewSession:
         self.status = "draft"                   # draft | approved (for current version)
         self.snapshots: dict[int, dict] = {}
         self.approvals: dict[int, dict] = {}
+        self.snapshot_meta: dict[int, dict] = {}     # version -> {created, actor, sha256, kind}; written once, never changed
+        self.metric_snapshots: dict[int, list[dict]] = {}   # version -> calculated metrics frozen with it
 
     # ---- reads
     def original(self, name: str) -> ExtractedField:
@@ -61,16 +63,21 @@ class ReviewSession:
         return f
 
     def _log(self, actor, action, field=None, before=None, after=None, reason=None, role=None) -> AuditEvent:
+        src = self._source.get(field) if field else None
+        cited = self.effective(field) if src else None          # source cited for the field AT THIS MOMENT
         e = AuditEvent(actor=actor, action=action, timestamp=datetime.now(timezone.utc), field=field,
+                       doc_id=cited.doc_id if cited else None, page=cited.page if cited else None,
                        role=getattr(role, 'value', role),
                        before=None if before is None else str(before), after=None if after is None else str(after),
                        reason=reason, version=self.version)
         self.events.append(e); return e
 
     def _reopen_if_approved(self, actor, role=None):
-        if self.status == "approved":           # changing an approved version starts a new draft
+        if self.version in self.snapshots:      # a frozen version (approved, or generated/signed) is never edited: new draft
+            prev, was = self.version, self.status
             self.version += 1; self.status = "draft"
-            self._log(actor, "new_version_opened", reason="change after approval", role=role)
+            self._log(actor, "new_version_opened", role=role,
+                      reason="change after approval" if was == "approved" else f"change after v{prev} was frozen")
         elif self.signoffs.get(self.version):   # any change invalidates sign-offs already given on this draft
             self.signoffs[self.version] = []
             self._log(actor, "signoffs_reset", reason="field changed after partial sign-off", role=role)
@@ -130,12 +137,62 @@ class ReviewSession:
         """Attach events from other modules (e.g. conflict resolution)."""
         e.version = self.version; self.events.append(e)
 
-    def regenerate(self, actor: str, role=None) -> dict:
-        """Freeze the effective values for the current version; outputs are built from this snapshot."""
-        snap = {n: self.effective(n).model_dump(mode="json") for n in self._source}
-        self.snapshots[self.version] = snap
+    # ---- versions: a frozen snapshot per version, never overwritten
+    def _meta(self) -> dict:
+        return self.__dict__.setdefault("snapshot_meta", {})
+
+    def _metric_snaps(self) -> dict:
+        return self.__dict__.setdefault("metric_snapshots", {})
+
+    @staticmethod
+    def _digest(snap: dict, metrics: list[dict]) -> str:
+        return hashlib.sha256(json.dumps([snap, metrics], sort_keys=True, default=str).encode()).hexdigest()
+
+    def _current_snap(self) -> dict:
+        return {n: self.effective(n).model_dump(mode="json") for n in self._source}
+
+    def _freeze(self, actor, role, metrics: list[dict] | None = None) -> dict:
+        v = self.version
+        if v in self.snapshots:
+            raise ReviewError(f"v{v} is frozen and cannot be rewritten")
+        snap = self._current_snap(); mets = metrics or []
+        self.snapshots[v] = snap; self._metric_snaps()[v] = mets
+        self._meta()[v] = dict(created=datetime.now(timezone.utc).isoformat(), actor=actor, sha256=self._digest(snap, mets))
+        return snap
+
+    def regenerate(self, actor: str, role=None, metrics: list[dict] | None = None) -> dict:
+        """Freeze the effective values as a version; outputs are built from that snapshot. Regenerating never rewrites
+        a frozen version: if the current version already has a snapshot (a draft that was generated, or an approved
+        one) a NEW version is opened and frozen, and the earlier draft / approved version stays exactly as it was."""
+        if self.version in self.snapshots:
+            prev = self.version
+            self.version += 1; self.status = "draft"
+            self._log(actor, "new_version_opened", reason=f"outputs regenerated: v{prev} is frozen, work continues as v{self.version}", role=role)
+        snap = self._freeze(actor, role, metrics)
         self._log(actor, "regenerate", reason=f"outputs regenerated as v{self.version}", role=role)
         return snap
+
+    def is_stale(self) -> bool:
+        """True if the current version was frozen but values have changed since (outputs no longer match)."""
+        return self.version in self.snapshots and self.snapshots[self.version] != self._current_snap()
+
+    def verify_snapshots(self) -> list[int]:
+        """Versions whose stored snapshot no longer matches the hash taken when it was frozen (tampering / corruption)."""
+        return [v for v, m in self._meta().items()
+                if v in self.snapshots and m["sha256"] != self._digest(self.snapshots[v], self._metric_snaps().get(v, []))]
+
+    def history(self) -> list[dict]:
+        out = []
+        for v in sorted(set(self.snapshots) | {self.version}):
+            m = self._meta().get(v, {})
+            state = "approved" if v in self.approvals else ("draft" if v == self.version else "superseded_draft")
+            if v == self.version and self.status == "approved":
+                state = "approved"
+            out.append(dict(version=v, state=state, frozen=v in self.snapshots, created=m.get("created"), by=m.get("actor"),
+                            sha256=m.get("sha256"), approved_by=(self.approvals.get(v) or {}).get("signed_by"),
+                            approved_at=(self.approvals.get(v) or {}).get("ts"),
+                            events=sum(1 for e in self.events if e.version == v)))
+        return out
 
     def approve(self, approver: str, role: Role, blockers: list[dict] | None = None) -> AuditEvent:
         require(role, "approve")
@@ -147,7 +204,10 @@ class ReviewSession:
         done = self.signoffs.setdefault(self.version, [])
         if any(x["by"] == approver for x in done):
             raise ReviewError(f"{approver} has already signed off v{self.version}; another approver is required")
-        self.regenerate(approver, role)
+        if self.version not in self.snapshots:
+            self._freeze(approver, role)              # approving with no generated outputs: freeze what is being approved
+        elif self.is_stale():
+            raise ReviewError(f"values changed after v{self.version} was generated; regenerate outputs before approving")
         done.append(dict(by=approver, role=role.value, ts=datetime.now(timezone.utc).isoformat()))
         if len(done) < self.required_approvals:
             return self._log(approver, "approve_signoff", role=role,
@@ -157,9 +217,24 @@ class ReviewSession:
         return self._log(approver, "approve", role=role, reason=f"v{self.version} approved by {', '.join(x['by'] for x in done)}")
 
     def diff(self, a: int, b: int) -> list[dict]:
+        """Field and metric changes between two frozen versions (any two, drafts included)."""
+        for v in (a, b):
+            if v not in self.snapshots:
+                raise KeyError(v)
         sa, sb = self.snapshots[a], self.snapshots[b]
-        return [dict(field=n, v_from=a, before=sa[n]["value"], v_to=b, after=sb[n]["value"])
-                for n in sa if sa[n]["value"] != sb[n]["value"]]
+        rows = []
+        for n in list(sa) + [n for n in sb if n not in sa]:
+            x, y = (sa.get(n) or {}).get("value"), (sb.get(n) or {}).get("value")
+            if x != y:
+                rows.append(dict(field=n, v_from=a, before=x, v_to=b, after=y))
+        ma = {m["metric"]: m for m in self._metric_snaps().get(a, [])}
+        mb = {m["metric"]: m for m in self._metric_snaps().get(b, [])}
+        for n in list(ma) + [n for n in mb if n not in ma]:
+            x, y = (ma.get(n) or {}), (mb.get(n) or {})
+            if (x.get("result"), x.get("status")) != (y.get("result"), y.get("status")):
+                rows.append(dict(field=f"metric:{n}", v_from=a, before=x.get("result"), v_to=b,
+                                 after=y.get("result"), status_before=x.get("status"), status_after=y.get("status")))
+        return rows
 
     def _visible(self, name, role):
         if name not in self._source:
@@ -169,14 +244,18 @@ class ReviewSession:
             raise Forbidden(f"role {role.value} has no clearance for {name}")
 
     # ---- audit export
-    def audit_rows(self, role: Role) -> list[dict]:
+    def audit_rows(self, role: Role, version: int | None = None) -> list[dict]:
+        """The whole history across regenerations (every row carries its version); version= limits it to one."""
         require(role, "export_audit")
         rows = []
         for e in self.events:
+            if version is not None and e.version != version:
+                continue
             src = self._source.get(e.field) if e.field else None
             conf = src.confidentiality if src else Confidentiality.PUBLIC
             eff = self.effective(e.field) if src else None
-            rows.append(dict(source_file=eff.doc_id if eff else "", page_section=eff.page if eff else "",
+            rows.append(dict(source_file=(e.doc_id or (eff.doc_id if eff else "")) or "",
+                             page_section=(e.page or (eff.page if eff else "")) or "",
                              field=e.field or "", action=e.action,
                              original_value=mask(self._source[e.field].value, conf, role) if src else "",
                              before=mask(e.before, conf, role), after=mask(e.after, conf, role),

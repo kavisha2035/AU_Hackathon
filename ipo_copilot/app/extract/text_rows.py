@@ -9,6 +9,7 @@ read, or a row whose cell count doesn't match the header, yields nothing rather 
 from __future__ import annotations
 import re
 from decimal import Decimal
+from app.calc.periods import stub_months
 from app.extract.table_parser import parse_number
 from app.ingest.parse import ParsedPage
 
@@ -54,6 +55,11 @@ def _header_cols(label: str, cells: list[str]) -> list[str] | None:
     return [f"FY{c[-2:]}" for c in cells]
 
 
+def _header_months(label: str, tags: list[str]) -> list[int | None]:
+    """Months covered by each header column: a fiscal-year column is 12; a part-year column is read from the label."""
+    return [12 if t.startswith("FY") else stub_months(label) for t in tags]
+
+
 def _label_matches(label: str, aliases: list[str]) -> bool:
     """Alias matches the row label by containment; an alias starting with '$' must match the END of the label
     (so '$total equity' does not match 'Total Equity and Liabilities')."""
@@ -67,11 +73,13 @@ def find_in_text_rows(pages: list[ParsedPage], aliases: list[str], period: str) 
     want = period.strip().upper()
     for pg in pages:
         cols: list[str] = []
+        mons: list[int | None] = []
         building = False
         for label, cells in _runs(pg.text):
             hc = _header_cols(label, cells)
             if hc is not None:
-                cols = (cols + hc) if building else hc      # consecutive year runs form one header
+                hm = _header_months(label, hc)
+                cols, mons = ((cols + hc), (mons + hm)) if building else (hc, hm)   # consecutive year runs form one header
                 building = True
                 continue
             building = False
@@ -84,7 +92,7 @@ def find_in_text_rows(pages: list[ParsedPage], aliases: list[str], period: str) 
                 continue
             v = parse_number(cell)
             if v is not None:
-                out.append({"value": v, "page": pg.page,
+                out.append({"value": v, "page": pg.page, "period_months": mons[cols.index(want)],
                             "excerpt": f"{label[-90:]} | " + " | ".join(cells)})
                 break
     return out

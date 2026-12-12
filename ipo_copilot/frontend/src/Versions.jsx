@@ -21,6 +21,11 @@ export default function Versions({ api, caseId, versions, guard, tick }) {
           <button onClick={() => guard(async () => setRows(await api.diff(caseId, a, b)))}>Compare</button>
         </div>
       )}
+      {(versions?.history || []).length > 0 && (
+        <table><thead><tr><th>Version</th><th>State</th><th>Frozen by</th><th>Approved by</th></tr></thead>
+          <tbody>{versions.history.map((h) => <tr key={h.version}><td>v{h.version}</td><td>{h.state.replace("_", " ")}</td>
+            <td>{h.by || "—"}</td><td>{(h.approved_by || []).join(", ") || "—"}</td></tr>)}</tbody></table>
+      )}
       {rows && (rows.length === 0 ? <p className="muted">No differences.</p> : (
         <table><thead><tr><th>Field</th><th>v{a}</th><th>v{b}</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.field}><td>{r.field}</td><td>{String(r.before)}</td><td>{String(r.after)}</td></tr>)}</tbody></table>

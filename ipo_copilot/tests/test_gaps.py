@@ -99,9 +99,11 @@ def test_two_signoffs_needed_and_must_be_different_people():
 def test_change_after_partial_signoff_resets_signoffs():
     s = sess(2); s.approve("ann", Role.APPROVER)
     s.correct("x", D(2), "rev", Role.REVIEWER, "typo")
-    assert s.signoffs[1] == [] and any(e.action == "signoffs_reset" for e in s.events)
+    # v1 (one sign-off) is frozen and kept as a draft; the change opens v2, which needs its own sign-offs
+    assert s.version == 2 and len(s.signoffs[1]) == 1 and s.signoffs.get(2, []) == []
+    assert any(e.action == "new_version_opened" for e in s.events)
     s.approve("ann", Role.APPROVER); s.approve("bob", Role.APPROVER)
-    assert s.status == "approved"
+    assert s.status == "approved" and 1 not in s.approvals and s.approvals[2]["signed_by"] == ["ann", "bob"]
 
 
 def test_single_approver_default_unchanged():
@@ -169,7 +171,8 @@ def test_eps_and_pe_use_consistent_units():
     from app.pipeline import Case
     import tempfile, pathlib
     c = Case("u", "mainboard", pathlib.Path(tempfile.mkdtemp()))
-    mk = lambda n, v: ExtractedField(name=n, value=D(v), doc_id="d", page=1, status=V.VERIFIED)
+    mk = lambda n, v: ExtractedField(name=n, value=D(v), doc_id="d", page=1, status=V.VERIFIED,
+                                     period=n[-4:].upper() if "_fy" in n else None)
     c.fields = [mk("restated_pat_fy26", "508.80"), mk("restated_pat_fy25", "727.57"),
                 mk("post_issue_shares", "57282100"), mk("price_band_upper", "700")]
     c.session = ReviewSession("u", c.fields)

@@ -47,6 +47,8 @@ class ExtractedField(BaseModel):
     source_unit: str | None = None    # unit the document states for this value (INR_mn, INR_cr ...), when detected
     unit_note: str | None = None      # why the unit could not be confirmed / that a conversion was applied
     candidates: list[dict] = Field(default_factory=list)  # raw table/LLM candidates, kept for reviewer
+    period_months: int | None = None  # length of the financial period the value covers (12 = full year), when known
+    period_basis: str | None = None   # "header" (read from the column header) | "label" (implied by the FY label)
 
 
 class CalculatedMetric(BaseModel):
@@ -58,6 +60,9 @@ class CalculatedMetric(BaseModel):
     status: str | None = None
     status_reason: str | None = None
     unverified_inputs: list[str] = []      # e.g. ["pat <- restated_pat_fy26 (low confidence)"]
+    # Source of every root input the result depends on (through any chain of calculations):
+    # {input: {"status", "fields": [{"field","doc_id","page","period","period_months","status"}]}}
+    lineage: dict[str, dict] = {}
 
 
 class ComplianceTest(BaseModel):
@@ -70,3 +75,4 @@ class AuditEvent(BaseModel):
     role: str | None = None            # role the actor used for this action (None for system/AI events)
     before: str | None = None; after: str | None = None
     reason: str | None = None; version: int = 1
+    doc_id: str | None = None; page: int | None = None   # source cited for the field at the time of the event

@@ -369,9 +369,10 @@ def approve(case_id: str, u: User = Depends(user)):
 
 
 @app.get("/cases/{case_id}/outputs/{name}")
-def output(case_id: str, name: str, u: User = Depends(user)):
+def output(case_id: str, name: str, version: int | None = None, u: User = Depends(user)):
     c = case(case_id)
-    p = c.outputs.get(name)
+    files = c.outputs if version is None else c.version_outputs.get(version, {})   # any earlier version stays downloadable
+    p = files.get(name)
     if not p:
         raise HTTPException(404, "generate outputs first")
     from app.core.access import can_view
@@ -411,17 +412,20 @@ def page_image(case_id: str, name: str, u: User = Depends(user)):
 
 
 @app.get("/cases/{case_id}/audit")
-def audit(case_id: str, u: User = Depends(user)):
+def audit(case_id: str, version: int | None = None, u: User = Depends(user)):
     c = case(case_id)
-    return c.session.audit_rows(u.role) if c.session else []
+    return c.session.audit_rows(u.role, version) if c.session else []
 
 
 @app.get("/cases/{case_id}/versions")
 def versions(case_id: str, u: User = Depends(user)):
     s = case(case_id).session
     if s is None:
-        return {"current": 1, "status": "draft", "snapshots": [], "approvals": {}}
-    return {"current": s.version, "status": s.status, "snapshots": sorted(s.snapshots), "approvals": s.approvals}
+        return {"current": 1, "status": "draft", "snapshots": [], "approvals": {}, "history": [], "outputs": {}, "tampered": []}
+    c = case(case_id)
+    return {"current": s.version, "status": s.status, "snapshots": sorted(s.snapshots), "approvals": s.approvals,
+            "history": s.history(), "outputs": {v: sorted(f) for v, f in c.version_outputs.items()},
+            "tampered": s.verify_snapshots()}
 
 
 class Obs(BaseModel):

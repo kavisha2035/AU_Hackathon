@@ -82,7 +82,8 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
         ws.cell(r, 7).number_format = FMT_CONF
     _finish(ws)
 
-    fs = wb.create_sheet("Financials"); fs.append(["input", "value (INR mn; shares in millions; price in INR)", "label", "source status", "status reason"])
+    fs = wb.create_sheet("Financials"); fs.append(["input", "value (INR mn; shares in millions; price in INR)", "label", "source status", "status reason",
+                                     "source document", "page", "period (months)"])
     T_in = (trust or {}).get("inputs", {}); T_nd = (trust or {}).get("nodes", {})
     def _show(st):      # display words; numbers are never changed by status
         return {"verified": "VERIFIED", "unverified": "UNVERIFIED", "not_calculated": "NOT CALCULATED", "missing": "MISSING"}.get(st, st)
@@ -95,6 +96,10 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
         if trust is not None:
             fs.cell(i, 4, _show(t["status"]) if t else "MISSING")
             fs.cell(i, 5, ((f"{t['source']}: " if t.get("source") else "") + t["reason"]).strip(": ") if t else "no extracted field is mapped to this input")
+            refs = (t or {}).get("refs", [])
+            fs.cell(i, 6, "; ".join(dict.fromkeys(str(r["doc_id"]) for r in refs if r.get("doc_id"))) or None)
+            fs.cell(i, 7, "; ".join(dict.fromkeys(f"p{r['page']}" for r in refs if r.get("page"))) or None)
+            fs.cell(i, 8, (t or {}).get("period_months"))
     r0 = len(INPUTS) + 4; fs.cell(r0 - 1, 1, "metric").font = b; fs.cell(r0 - 1, 2, "result (live formula)").font = b
     if trust is not None:
         fs.cell(r0 - 1, 4, "source status").font = b; fs.cell(r0 - 1, 5, "status reason").font = b
@@ -102,13 +107,26 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
     for j, (name, req, den, tpl) in enumerate(RATIOS):
         r = r0 + j
         fs.cell(r, 1, name)
-        fs.cell(r, 2, ratio_formula(req, den, tpl, cell))
+        flag = (trust or {}).get("exceptions", {}).get(name)
+        if flag and flag.startswith(("non-comparable", "period length unknown", "not a full-year")):
+            fs.cell(r, 2, flag)            # same refusal as the engine: a period mismatch is flagged, never calculated
+        else:
+            fs.cell(r, 2, ratio_formula(req, den, tpl, cell))
         fs.cell(r, 3, Label.CALC.value); out[name] = f"Financials!B{r}"
         if trust is not None:
             n = T_nd.get(name, {})
             fs.cell(r, 4, _show(n.get("status", "not assessed"))); fs.cell(r, 5, n.get("reason") or None)
         fs.cell(r, 2).number_format = FMT_PCT if name in PCT_METRICS else FMT_X if name in MULT_METRICS else FMT_MONEY
-    _finish(fs, {1: 22, 2: 44, 3: 10, 4: 16, 5: 90})
+    _finish(fs, {1: 22, 2: 44, 3: 10, 4: 16, 5: 90, 6: 30, 7: 14, 8: 16})
+    if trust is not None and trust.get("lineage"):          # every calculation -> every input -> source document and page
+        ls = wb.create_sheet("Lineage")
+        ls.append(["calculation", "input", "input status", "source field", "document", "page", "period", "period (months)"])
+        for node, roots in trust["lineage"].items():
+            for key, info in roots.items():
+                for r in (info["fields"] or [{}]):
+                    ls.append([node, key, _show(info["status"]), r.get("field"), r.get("doc_id"), r.get("page"),
+                               r.get("period"), r.get("period_months")])
+        _finish(ls)
     for c in (fs.cell(r0 - 1, 1), fs.cell(r0 - 1, 2), fs.cell(r0 - 1, 4), fs.cell(r0 - 1, 5)): c.font = b
 
     sc = wb.create_sheet("Scenarios")

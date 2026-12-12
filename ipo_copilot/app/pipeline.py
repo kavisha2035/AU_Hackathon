@@ -3,10 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from app.audit.review import ReviewSession
+from app.audit.review import ReviewError, ReviewSession
 from app.calc.anchor import analyse
 from app.calc.financials import standard_pack
-from app.calc.provenance import annotate, input_trust
+from app.calc.provenance import DEPS, annotate, input_months, input_trust, input_values, node_lineage
 from datetime import datetime, timezone
 from app.core.models import AuditEvent, ComplianceTest, ExtractedField, Role
 from app.extract.extractor import extract_all, load_fields
@@ -25,6 +25,12 @@ D = Decimal
 
 # Policy results computed from the (CONFIDENTIAL) capital-market exposure summary.
 EXPOSURE_RULES = {"ISSUER_LIMIT", "ANNUAL_IPO_LIMIT", "CAPMKT_EXPOSURE_LIMIT", "INDUSTRY_GROUP_MAX"}
+
+
+
+def _metric_record(m) -> dict:
+    return dict(metric=m.metric, result=None if m.result is None else str(m.result), status=m.status, formula=m.formula,
+                exception=m.exception, period=m.period, lineage=m.lineage)
 
 
 @dataclass
@@ -50,6 +56,7 @@ class Case:
     index: list = field(default_factory=list)
     rhp_id: str | None = None
     approvals_required: int = 1
+    version_outputs: dict[int, dict[str, Path]] = field(default_factory=dict)   # every version's files, kept
     ocr_notes: list[str] = field(default_factory=list)    # pages that needed OCR and could not be read
 
     def __post_init__(self):
@@ -122,24 +129,31 @@ class Case:
         """What the workbook shows next to each input and metric: source status and the reason."""
         tr = self.input_trust()
         nodes = annotate(list(mets), tr)
-        return {"inputs": {k: {"status": t.status, "source": t.source, "reason": t.reason} for k, t in tr.items()}, "nodes": nodes}
+        return {"inputs": {k: {"status": t.status, "source": t.source, "reason": t.reason, "refs": t.refs,
+                               "period_months": t.period_months} for k, t in tr.items()},
+                "nodes": nodes, "lineage": {n: node_lineage(n, tr) for n in DEPS},
+                "exceptions": {m.metric: m.exception for m in mets if m.exception}}
 
     def fin_inputs(self) -> dict:
         """Calculation inputs in ONE consistent unit system: INR million for money, MILLIONS for share counts,
         INR for price. (The RHP gives PAT in INR mn and shares as a raw count; dividing one by the other
-        directly would be wrong by a factor of 1,000,000.) Missing fields stay None => 'input missing'."""
-        sh = self._val("post_issue_shares")
-        return {"pat": self._val("restated_pat_fy26"), "prev_pat": self._val("restated_pat_fy25"),
-                "shares": None if sh is None else sh / D(1_000_000), "price": self._val("price_band_upper")}
+        directly would be wrong by a factor of 1,000,000.) Each input is read from the extracted field(s) named in
+        provenance.INPUT_SOURCES; a missing field leaves the input None => 'input missing'."""
+        v = input_values(self.effective_fields())
+        if v.get("shares") is not None:
+            v["shares"] = v["shares"] / D(1_000_000)
+        return v
 
     def input_trust(self) -> dict:
         return input_trust(self.effective_fields(), set(self.session.accepted) if self.session else set())
 
     def metrics(self):
         """Metrics with source status: unverified if any input is unverified (directly or through another calculation),
-        not calculated if an input is missing. The numbers are those of standard_pack, unchanged."""
-        ms = standard_pack(self.fin_inputs(), "FY26")
-        annotate(ms, self.input_trust())
+        not calculated if an input is missing. The numbers are those of standard_pack, unchanged; periods of unequal or
+        unknown length are withheld rather than compared."""
+        tr = self.input_trust()
+        ms = standard_pack(self.fin_inputs(), "FY26", input_months(tr))
+        annotate(ms, tr)
         return ms
 
     def has_confidential(self) -> bool:
@@ -174,10 +188,15 @@ class Case:
 
     # ---- step 5/6: regenerate outputs from the frozen snapshot
     def generate(self, actor: str, llm=None, role=None) -> dict[str, Path]:
-        self.session.regenerate(actor, role)
-        flds, mets, exc = self.effective_fields(), self.metrics(), self.exceptions()
+        mets = self.metrics()
+        # every call freezes a NEW version (snapshot of fields + calculated metrics); earlier drafts and approved versions are kept
+        self.session.regenerate(actor, role, [_metric_record(m) for m in mets])
+        flds, exc = self.effective_fields(), self.exceptions()
         anchor = analyse(self.anchor_allocs, self.qib_shares) if self.anchor_allocs else None
-        v = self.session.version; out = self.root / f"v{v}"; out.mkdir(exist_ok=True)
+        v = self.session.version; out = self.root / f"v{v}"
+        if out.exists() and any(out.iterdir()):
+            raise ReviewError(f"output folder for v{v} already exists; refusing to overwrite a previous version")
+        out.mkdir(exist_ok=True)
         fin = self.fin_inputs()
         e = self.exposure
         limits = {"issuer": (e.issuer_existing, e.issuer_limit), "annual_ipo": (e.annual_ipo_existing, e.annual_ipo_limit),
@@ -198,5 +217,6 @@ class Case:
         write_xlsx(exc, out / "Exception_Report.xlsx")
         self.session.export_audit(out / "Audit_Log.csv", Role.APPROVER)
         self.outputs = {p.name: p for p in out.iterdir()}
+        self.version_outputs[v] = dict(self.outputs)
         self.completeness = completeness(secs)
         return self.outputs

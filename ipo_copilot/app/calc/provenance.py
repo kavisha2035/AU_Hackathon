@@ -9,12 +9,31 @@ Status never changes a number: it is metadata computed after the calculation.
 DEPS describes what each node needs. A node may need another calculated node (chain), e.g.
   pat -> eps -> pe, and price,shares -> post_issue_mcap -> ev -> ev_to_ebitda."""
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from app.calc.periods import label_months
 from app.core.models import CalculatedMetric, ExtractedField, ValidationStatus as V
 
-# input key (as in Case.fin_inputs) -> extracted field it is read from
-INPUT_SOURCES = {"pat": "restated_pat_fy26", "prev_pat": "restated_pat_fy25", "shares": "post_issue_shares",
-                 "price": "price_band_upper"}
+# Calculation input -> the extracted field(s) it is read from. An input with several fields is their SUM and is only
+# available when every part is: a debt figure missing its short-term part would silently understate leverage.
+#   total_debt = long-term + short-term borrowings (lease liabilities are not borrowings and are left out)
+#   ebit       = restated profit before tax + finance costs (EBIT is not printed in the RHP summary financials)
+#   cash       = cash and bank balances (other bank balances / deposits are left out: the conservative reading)
+INPUT_SOURCES: dict[str, list[str]] = {
+    "revenue": ["revenue_from_operations_fy26"], "prev_revenue": ["revenue_from_operations_fy25"],
+    "ebitda": ["ebitda_fy26"],
+    "pat": ["restated_pat_fy26"], "prev_pat": ["restated_pat_fy25"],
+    "net_worth": ["net_worth_fy26"],
+    "total_debt": ["long_term_borrowings_fy26", "short_term_borrowings_fy26"],
+    "cash": ["cash_and_bank_balances_fy26"],
+    "ebit": ["restated_profit_before_tax_fy26", "finance_costs_fy26"],
+    "shares": ["post_issue_shares"], "price": ["price_band_upper"],
+}
+# inputs that are flows over a period (their length matters); shares, price and balance-sheet items are point values
+FLOW_INPUTS = {"revenue", "prev_revenue", "ebitda", "pat", "prev_pat", "ebit"}
+
+
+def _names(v) -> list[str]:
+    return [v] if isinstance(v, str) else list(v)
 
 DEPS: dict[str, list[str]] = {
     "ebitda_margin": ["ebitda", "revenue"], "pat_margin": ["pat", "revenue"],
@@ -33,8 +52,15 @@ DEPS: dict[str, list[str]] = {
 class InputTrust:
     key: str
     status: str                  # verified | unverified | missing
-    source: str | None           # extracted field name
+    source: str | None           # extracted field name(s), joined with " + " when an input is a sum
     reason: str = ""
+    refs: list[dict] = field(default_factory=list)   # [{field, doc_id, page, period, period_months, status}] per source field
+
+    @property
+    def period_months(self) -> int | None:
+        """Months covered, if every source field agrees; None when unknown or inconsistent."""
+        ms = {r.get("period_months") for r in self.refs}
+        return next(iter(ms)) if len(ms) == 1 else None
 
 
 def field_trust(f: ExtractedField | None, accepted: set[str] | None = None) -> tuple[str, str]:
@@ -59,12 +85,54 @@ def field_trust(f: ExtractedField | None, accepted: set[str] | None = None) -> t
 
 
 def input_trust(fields: list[ExtractedField], accepted: set[str] | None = None,
-                sources: dict[str, str] | None = None) -> dict[str, InputTrust]:
+                sources: dict[str, str | list[str]] | None = None) -> dict[str, InputTrust]:
     F = {f.name: f for f in fields}
     out = {}
-    for k, name in (sources or INPUT_SOURCES).items():
-        st, why = field_trust(F.get(name), accepted)
-        out[k] = InputTrust(k, st, name, why)
+    for k, spec in (sources or INPUT_SOURCES).items():
+        names = _names(spec)
+        parts = [(n, *field_trust(F.get(n), accepted)) for n in names]
+        refs = []
+        for n, st, _ in parts:
+            f = F.get(n)
+            pm = f.period_months if f else None
+            basis = f.period_basis if f else None
+            if f and pm is None:                         # older extractions: fall back to what the FY label implies
+                pm = label_months(f.period); basis = "label" if pm else None
+            refs.append(dict(field=n, doc_id=f.doc_id if f else None, page=f.page if f else None,
+                             period=f.period if f else None, period_months=pm, period_basis=basis, status=st))
+        bad = [(n, st, why) for n, st, why in parts if st != "verified"]
+        miss = [x for x in bad if x[1] == "missing"]
+        if miss:
+            st, why = "missing", "; ".join(f"{n}: {w}" if len(names) > 1 else w for n, _, w in miss)
+        elif bad:
+            st, why = "unverified", "; ".join(f"{n}: {w}" if len(names) > 1 else w for n, _, w in bad)
+        else:
+            st, why = "verified", "; ".join(w for _, _, w in parts if w)
+        out[k] = InputTrust(k, st, " + ".join(names), why, refs)
+    return out
+
+
+def input_values(fields: list[ExtractedField], sources: dict[str, str | list[str]] | None = None) -> dict:
+    """Numeric value of each calculation input (sum of its source fields), None unless every part has a number."""
+    from decimal import Decimal
+    F = {f.name: f for f in fields}
+    out = {}
+    for k, spec in (sources or INPUT_SOURCES).items():
+        vals = [F[n].value if n in F else None for n in _names(spec)]
+        out[k] = sum(vals, Decimal(0)) if vals and all(isinstance(v, Decimal) for v in vals) else None
+    return out
+
+
+def input_months(trust: dict[str, InputTrust]) -> dict[str, int | None]:
+    """Actual period length (months) of each flow input, from the extracted fields' own period data."""
+    return {k: t.period_months for k, t in trust.items() if k in FLOW_INPUTS}
+
+
+def node_lineage(node: str, trust: dict[str, InputTrust]) -> dict[str, dict]:
+    """Every root input a calculation depends on (through chains), with the document and page of each source field."""
+    out = {}
+    for t, _ in _walk(node, trust):
+        out.setdefault(t.key, {"status": t.status, "fields": [dict(r) for r in t.refs]})
     return out
 
 
@@ -107,6 +175,7 @@ def annotate(metrics: list[CalculatedMetric], trust: dict[str, InputTrust]) -> d
         if m.result is None and st["status"] == "not_calculated" and m.exception and not st["reason"].startswith("input missing"):
             st["reason"] = m.exception
         m.status, m.status_reason, m.unverified_inputs = st["status"], st["reason"] or None, st["unverified_inputs"]
+        m.lineage = node_lineage(m.metric, trust)
         out[m.metric] = st
     for n in DEPS:
         out.setdefault(n, node_status(n, trust))
