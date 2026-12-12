@@ -13,9 +13,8 @@ ipo_copilot/benchmark/out*/
 # secrets
 .env
 *.key
-# bank-provided reference documents and generated deck artefacts (not part of the code)
+# bank-provided reference document and generated deck build artefacts
 /UC2_IPO_Note_and_Investment_Working_Automation*.pdf
-/IPO_Copilot_AUthority_UC2_Idea_Phase_v2.*
 /build/
 /render/
 /make_deck.py
