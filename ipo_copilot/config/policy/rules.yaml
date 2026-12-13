@@ -1,4 +1,6 @@
-# Illustrative rule set. NO real clause reference, threshold source or policy version is recorded here yet: the bank's
+# Rule set. Rules whose clause and quote were found in the supplied policy extract carry `clause` (the policy's own heading),
+# `clause_ref` (heading + page) and a verbatim `quote`; rules still marked clause: TBD have no supporting text in the supplied (redacted) extract.
+# (older note) NO real clause reference, threshold source or policy version is recorded here yet: the bank's
 # policy document has not been supplied. Every `clause` is TBD on purpose; do not guess them.
 # To complete it: a person copies, from the real policy, for each rule: `clause` (the policy's own reference), `quote`
 # (verbatim wording) and `threshold`; then run
@@ -6,18 +8,18 @@
 # which records the policy's sha256 and sets `verified: true` ONLY for rules whose clause + quote + threshold are found in
 # the policy text. Until every rule is verified and the uploaded policy's checksum matches, all checks stay MANUAL_REVIEW.
 policy_version: null         # the policy's own version/edition identifier (from the document)
-policy_document: null        # file name of the policy the rules were encoded from
+policy_document: Equity_Investments_IPO_Extract.pdf        # file name of the policy the rules were encoded from
 effective_date: null         # policy effective date (from the document)
 rules_version: 1             # version of THIS encoding of the rules (bump on any change)
-policy_checksum: null        # sha256 of the policy document this was encoded from
+policy_checksum: sha256:65cb2f34ebfe20c9411491f95038e1d1d30904a709e7aed82948ac92c838b7cc        # sha256 of the policy document this was encoded from
 rules:
-  - {rule_id: CREDIT_RATING,   clause: TBD, metric: rating,                   threshold: "BBB- stable", verified: false}
-  - {rule_id: MIN_MCAP,        clause: TBD, metric: post_issue_mcap_cr,        operator: ">=", threshold: 2000, unit: INR_cr, verified: false}
-  - {rule_id: PROFITABILITY,   clause: TBD, metric: pat_3y,                    threshold: "all positive", verified: false}
+  - {rule_id: CREDIT_RATING,   clause: Rating, clause_ref: "AU Bank Investment Policy, Equity-IPO/FPO/OFS/QIB (mainboard), Rating, p.40", quote: "Issuer's long-term rating should be minimum BBB- with stable outlook", metric: rating,                   threshold: "BBB-", verified: true}
+  - {rule_id: MIN_MCAP,        clause: Market, clause_ref: "AU Bank Investment Policy, Equity-IPO/FPO/OFS/QIB (mainboard), post-issue Market Capitalization, p.40", quote: "Minimum Rs 2000 crores", metric: post_issue_mcap_cr,        operator: ">=", threshold: 2000, unit: INR_cr, verified: true}
+  - {rule_id: PROFITABILITY,   clause: Other limits, clause_ref: "AU Bank Investment Policy, Equity-IPO/FPO/OFS/QIB (mainboard), Other limits, p.40", quote: "Investee organization must be profitable from last 3 years (excluding Tech led companies with profitability of atleast 2 years)", metric: pat_3y,                    threshold: "3 years", verified: true}
   - {rule_id: FREE_FLOAT_MIN,  clause: TBD, metric: free_float_pct,            operator: ">=", threshold: 10, unit: percent, verified: false}
-  - {rule_id: BANK_HOLDING_MAX, clause: TBD, metric: bank_post_issue_holding_pct, operator: "<", threshold: 1.0, unit: percent, verified: false}
-  - {rule_id: INDUSTRY_GROUP_MAX, clause: TBD, metric: industry_group_exposure_cr, operator: "<=", threshold: 50, unit: INR_cr, verified: false}
-  - {rule_id: STOP_LOSS,       clause: TBD, metric: stop_loss_trigger,         threshold: 0.05, verified: false}
+  - {rule_id: BANK_HOLDING_MAX, clause: Other limits, clause_ref: "AU Bank Investment Policy, Equity-IPO/FPO/OFS/QIB (mainboard), Other limits, p.40", quote: "Post IPO the holding of the bank should be less than 1% in any company", metric: bank_post_issue_holding_pct, operator: "<", threshold: 1.0, unit: percent, verified: true}
+  - {rule_id: INDUSTRY_GROUP_MAX, clause: Other limits, clause_ref: "AU Bank Investment Policy, Equity-IPO/FPO/OFS/QIB (mainboard), Other limits, p.40", quote: "concentration to any industry or group should not be more than Rs 50 Crores in terms of allotment", metric: industry_group_exposure_cr, operator: "<=", threshold: 50, unit: INR_cr, verified: true}
+  - {rule_id: STOP_LOSS,       clause: Stop Loss, clause_ref: "AU Bank Investment Policy, Stop Loss Limits (Equity-IPO Mainline/SME), p.45", quote: "5% from Acquisition Price", metric: stop_loss_trigger,         threshold: 5, verified: true}
   # Limits below come from the Capital Market Exposure summary (not from a threshold in this file); they still need a policy clause.
   - {rule_id: ISSUER_LIMIT,          clause: TBD, metric: issuer_exposure,        threshold: "from exposure summary", verified: false}
   - {rule_id: ANNUAL_IPO_LIMIT,      clause: TBD, metric: annual_ipo_exposure,    threshold: "from exposure summary", verified: false}

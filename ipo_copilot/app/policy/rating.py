@@ -13,6 +13,7 @@ class Rating:
     outlook: str            # "stable" | "positive" | "negative" | ...
     entity: str             # "issuer" | "facility"
     agency: str = ""
+    source: str = ""        # document and page the rating was read from; "" = entered by a person
 
 
 def applicable(ratings: list[Rating]) -> tuple[Rating | None, str]:

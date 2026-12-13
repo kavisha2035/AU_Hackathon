@@ -6,6 +6,7 @@ from pathlib import Path
 import fitz  # PyMuPDF
 from app.ingest.ocr import OCRError, OCRUnavailableError, read_page
 
+MAX_OCR_PX = 2400     # longest side of an image sent to the OCR engine
 MIN_TEXT_CHARS = 40  # below this a page is a candidate for OCR
 
 
@@ -19,6 +20,16 @@ class ParsedPage:
     error: str | None = None              # why the page is unreadable (method == "unreadable")
 
 
+def _garbled(text: str) -> bool:
+    """A text layer whose characters are mostly control codes (a font without a usable encoding map) carries no readable
+    text even though it is not empty; such a page must be OCRed, not trusted."""
+    t = text.strip()
+    if not t:
+        return False
+    ctrl = sum(1 for ch in t if ord(ch) < 32 and ch not in "\n\r\t")
+    return ctrl / len(t) > 0.05 and sum(ch.isalnum() for ch in t) < MIN_TEXT_CHARS
+
+
 def _is_visually_blank(pg: "fitz.Page") -> bool:
     """True only if the rendered page is (almost) pure white. A page we cannot read must never be
     mistaken for a blank one, so emptiness is checked on the pixels, not inferred from missing text."""
@@ -29,7 +40,7 @@ def _is_visually_blank(pg: "fitz.Page") -> bool:
 
 
 def parse_pdf(path: str | Path, pages: list[int] | None = None, with_tables: bool = False,
-              ocr_dpi: int = 200, on_page=None, ocr: bool = True,
+              ocr_dpi: int = 300, on_page=None, ocr: bool = True,
               on_unreadable: str = "raise") -> list[ParsedPage]:
     """pages: 1-based subset (use the RHP section index to avoid parsing all 554 pages).
     on_page(done, total): called after each page (may raise to abort, e.g. on cancellation).
@@ -58,9 +69,10 @@ def parse_pdf(path: str | Path, pages: list[int] | None = None, with_tables: boo
                 method, conf, tables = "text", None, []
                 # needs OCR = (almost) no text layer AND the page is not provably fine without it.
                 # A short page of real vector text (a title plus one table row) stays a text page.
-                if len(text.strip()) < MIN_TEXT_CHARS:
+                garbled = _garbled(text)
+                if len(text.strip()) < MIN_TEXT_CHARS or garbled:
                     has_images = bool(pg.get_images(full=True))
-                    if not has_images and text.strip():
+                    if not has_images and text.strip() and not garbled:
                         pass                                    # short but genuine text page
                     elif not has_images and _is_visually_blank(pg):
                         method = "blank"                        # verified empty, recorded as such
@@ -69,8 +81,10 @@ def parse_pdf(path: str | Path, pages: list[int] | None = None, with_tables: boo
                             if not ocr:
                                 raise OCRUnavailableError(
                                     f"{path.name} page {n} has no text layer and OCR is disabled", n)
-                            res = read_page(pg.get_pixmap(dpi=ocr_dpi).tobytes("png"), n,
-                                            pg.rect.width * ocr_dpi / 72, with_tables)
+                            # large-format pages (newspaper advertisements are ~1500 pt wide) are rendered so the longest
+                            # side stays within MAX_OCR_PX: 300 dpi on such a page is a 60-megapixel image
+                            dpi = max(72, int(min(ocr_dpi, MAX_OCR_PX * 72 / max(pg.rect.width, pg.rect.height))))
+                            res = read_page(pg.get_pixmap(dpi=dpi).tobytes("png"), n, pg.rect.width * dpi / 72, with_tables)
                             text, conf, method, tables = res.text, res.confidence, "ocr", res.tables
                         except OCRError as e:
                             if not e.args[0].startswith(path.name):

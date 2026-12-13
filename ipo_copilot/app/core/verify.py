@@ -25,7 +25,7 @@ def extract_numbers(text: str) -> list[Decimal]:
 
 _MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
                                        "september", "october", "november", "december"], 1)}
-_DATE_TEXT = re.compile(r"\b([A-Za-z]+\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+,?\s+\d{4})\b")
+_DATE_TEXT = re.compile(r"\b([A-Za-z]+\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+,?\s+\d{4}|\d{1,2}-[A-Za-z]{3,9}-\d{4})\b")
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -33,6 +33,9 @@ def parse_date(raw: str):
     """'October 15, 2026' / '15th October 2026' -> datetime.date, else None (never guesses an ambiguous or short form)."""
     from datetime import date
     t = re.sub(r"(\d)(?:st|nd|rd|th)\b", r"\1", raw.replace(",", " ")).split()
+    if len(t) == 1 and re.fullmatch(r"\d{1,2}-[A-Za-z]{3,9}-\d{4}", t[0]):          # exchange style: 15-Oct-2026
+        t = t[0].split("-")
+        t[1] = next((k for k in _MONTHS if k.startswith(t[1].lower()) and len(t[1]) >= 3), t[1])
     if len(t) != 3:
         return None
     try:

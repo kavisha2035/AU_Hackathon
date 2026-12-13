@@ -58,6 +58,10 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip().casefold()
 
 
+def _squash(s: str) -> str:
+    return re.sub(r"[^0-9a-z]", "", (s or "").casefold())
+
+
 _NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
@@ -74,11 +78,20 @@ def check_rule(rule: dict, text_norm: str) -> dict:
     if not quote:
         return {"rule_id": rid, "ok": False, "reason": "no verbatim `quote` from the policy to check the clause against"}
     at = text_norm.find(quote)
-    if at < 0:
-        return {"rule_id": rid, "ok": False, "reason": "quote not found in the policy text"}
+    exact = at >= 0
+    if not exact:
+        # OCR of a scanned policy drops spaces and swaps quote marks: compare on letters and digits only (the same words
+        # in the same order), which is still a verbatim check of the wording, just blind to spacing and punctuation
+        sq, qq = _squash(text_norm), _squash(quote)
+        at = sq.find(qq) if qq else -1
+        if at < 0:
+            return {"rule_id": rid, "ok": False, "reason": "quote not found in the policy text"}
+        window = sq[max(0, at - NEAR_CHARS): at + len(qq)]
+        if _squash(str(clause)) not in window:
+            return {"rule_id": rid, "ok": False, "reason": f"clause label {clause!r} not found within {NEAR_CHARS} characters before the quote"}
     lo = max(0, at - NEAR_CHARS)
-    window = text_norm[lo: at + len(quote)]
-    if _norm(str(clause)) not in window:
+    window = text_norm[lo: at + len(quote)] if exact else window
+    if exact and _norm(str(clause)) not in window:
         return {"rule_id": rid, "ok": False, "reason": f"clause label {clause!r} not found within {NEAR_CHARS} characters before the quote"}
     thr = rule.get("threshold")
     if thr is not None and str(thr).strip():

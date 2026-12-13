@@ -29,7 +29,7 @@ categories:
     - {concept: Offer price, fields: [offer_price, premium_per_share]}
     - {concept: Fresh issue size, fields: [fresh_issue_size]}
     - {concept: Offer for sale and total offer size, fields: [offer_for_sale_shares, offer_size_inr_mn]}
-    - {concept: Net offer and category portions, fields: [net_offer_shares, qib_portion_shares, nii_portion_shares, retail_portion_shares]}
+    - {concept: Net offer and category portions, fields: [net_offer_shares, qib_portion_shares, qib_portion_excl_anchor_shares, nii_portion_shares, retail_portion_shares]}
     - {concept: Employee reservation and discount, fields: [employee_reservation_shares, employee_discount_per_share]}
     - {concept: Face value, fields: [face_value_per_share]}
     - {concept: Lot size, fields: [bid_lot_size]}

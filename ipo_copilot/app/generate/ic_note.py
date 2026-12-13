@@ -92,7 +92,7 @@ def build_note(ipo_type: str, fields: list[ExtractedField], metrics: list[Calcul
                 why = (m.status_reason if m and m.status == "not_calculated" and m.status_reason else m.exception if m else None)
                 s.items.append(Item(Label.CALC, f"{n}: N/A" + (f" ({why})" if why else ""), "system calculation"))
         if spec.get("anchor") and anchor:
-            for k in ("top10_share_pct", "anchor_share_of_qib_pct", "lockin_30d_pct", "lockin_90d_pct"):
+            for k in ("top5_share_pct", "top10_share_pct", "domestic_institutional_pct", "mutual_fund_scheme_count", "anchor_share_of_qib_pct", "lockin_30d_pct", "lockin_90d_pct"):
                 s.items.append(Item(Label.CALC, f"{k}: {fmt(anchor.get(k))}", "anchor analysis"))
             for c, v in anchor["category_split_pct"].items():
                 s.items.append(Item(Label.CALC, f"split_{c}: {fmt(v)}", "anchor analysis"))

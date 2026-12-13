@@ -86,7 +86,8 @@ def run_all(inp: IPOInputs, scenarios: list[Scenario], exp: Exposure, cfg: dict,
         t.append(pe.limit_check("ANNUAL_IPO_LIMIT", exp.annual_ipo_existing, s.amount, exp.annual_ipo_limit, s.name))
         t.append(pe.limit_check("CAPMKT_EXPOSURE_LIMIT", exp.capmkt_existing, s.amount, exp.capmkt_limit, s.name))
     for x in t:
-        x.clause = R.get(x.rule_id, {}).get("clause") or "TBD"
+        r_ = R.get(x.rule_id, {})
+        x.clause = r_.get("clause_ref") or r_.get("clause") or "TBD"     # clause_ref: heading + page as a reader cites it
     reason = None
     try:
         pe.assert_policy_ok(cfg.get("policy_checksum"), uploaded_checksum, cfg["rules"])

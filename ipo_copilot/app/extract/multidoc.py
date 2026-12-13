@@ -29,13 +29,24 @@ CONF_VERIFIED, CONF_SINGLE, CONF_LOW = 0.97, 0.80, 0.40
 MACROS = {
     "{num}": r"([\d,]+(?:\.\d+)?)(?:\s?[*#†‡^]+)?",
     "{cur}": r"(?:₹|Rs\.?|INR|`)\s*",
-    "{date}": r"([A-Za-z]+\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+,?\s+\d{4})",
+    "{date}": r"([A-Za-z]+\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+,?\s+\d{4}|\d{1,2}-[A-Za-z]{3,9}-\d{4})",
     "{wd}": r"(?:[A-Za-z]+day,?\s*)?",
 }
 # document types this module reads; the RHP is handled by the section-based extractor
-EXTERNAL_TYPES = ("prospectus", "basis_for_offer_price", "basis_of_allotment", "post_offer_report", "price_band_ad", "anchor_letter")
+EXTERNAL_TYPES = ("prospectus", "basis_for_offer_price", "basis_of_allotment", "post_offer_report", "price_band_ad", "anchor_letter",
+                  "market_snapshot")
 
-def expand(pattern: str) -> str:
+# OCR of display typography (newspaper advertisements) often returns words with no spaces at all ("BID/OFFEROPENSON:THURSDAY,OCTOBER15,2026").
+# The same patterns are therefore tried a second time, only where the strict pass found nothing in that document, with every literal space
+# in the pattern optional and the date macro allowing a missing space.
+MACROS_LOOSE = {**MACROS, "{date}": r"([A-Za-z]+\s*\d{1,2}(?:st|nd|rd|th)?,?\s*\d{4}|\d{1,2}(?:st|nd|rd|th)?\s*[A-Za-z]+,?\s*\d{4})"}
+
+
+def expand(pattern: str, loose: bool = False) -> str:
+    if loose:
+        for k, v in MACROS_LOOSE.items():
+            pattern = pattern.replace(k, v)
+        return re.sub(r"(?<!\\) ", r"\\s*", pattern)
     for k, v in MACROS.items():
         pattern = pattern.replace(k, v)
     return pattern
@@ -53,7 +64,7 @@ def to_value(spec: dict, raw: str):
             return Decimal(0)                           # the document states "Nil": a stated zero, not a gap
         return parse_number(raw)
     if typ == "date":
-        d = parse_date(raw)
+        d = parse_date(re.sub(r"([A-Za-z])(\d)", r"\1 \2", raw))
         return d.isoformat() if d else None
     return raw.strip()
 
@@ -65,8 +76,19 @@ def read_pages(path, on_page=None) -> dict[int, str]:
 def hits(spec: dict, doc_type: str, pages: dict[int, str]) -> list[dict]:
     """All (value, page, excerpt) found in one document for one field. `[●]` placeholders are never values."""
     out, seen = [], set()
-    for pat in spec.get("sources", {}).get(doc_type, []):
-        rx = re.compile(expand(pat), re.I)
+    pats = spec.get("sources", {}).get(doc_type, [])
+    for loose in (False, True):
+        if out:
+            break                                   # the strict pass found it: the tolerant pass is only a fallback
+        for pat in pats:
+            out += _scan(spec, pat, pages, seen, loose)
+    return out
+
+
+def _scan(spec, pat, pages, seen, loose) -> list[dict]:
+    out = []
+    if True:
+        rx = re.compile(expand(pat, loose), re.I)
         for pg, text in sorted(pages.items()):
             if pg > spec.get("first_pages", 10 ** 9):       # optional: the issuer's own statement sits in the opening pages
                 break

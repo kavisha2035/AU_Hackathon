@@ -196,23 +196,33 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
                        Label.CALC.value])
         else:
             an.append(["category allocations sum", "not calculated", None, None, None, "an allocation figure or anchor_shares is missing", Label.CALC.value])
-        if FV.get("anchor_shares") is not None and FV.get("qib_portion_shares"):
-            an.append(["anchor shares as % of QIB portion", _num(FV["anchor_shares"] / FV["qib_portion_shares"]), "ratio", None, None, "", Label.CALC.value])
+        qib_total = FV.get("qib_portion_shares") or (FV["qib_portion_excl_anchor_shares"] + FV["anchor_shares"]
+                                                      if FV.get("qib_portion_excl_anchor_shares") is not None and FV.get("anchor_shares") is not None else None)
+        if FV.get("anchor_shares") is not None and qib_total:
+            how = "" if FV.get("qib_portion_shares") else "QIB portion = QIB excluding anchor + anchor shares"
+            an.append(["anchor shares as % of QIB portion", _num(FV["anchor_shares"] / qib_total), "ratio", None, None, how, Label.CALC.value])
             an.cell(an.max_row, 2).number_format = FMT_PCT
         else:
             an.append(["anchor shares as % of QIB portion", "not calculated", None, None, None, "anchor_shares or qib_portion_shares missing", Label.CALC.value])
-    # 3. per-investor allocation analysis: only from a list entered by a reviewer (no document gives the investor list)
+    # 3. per-investor allocation analysis: from the anchor letter's investor table or from a list entered by a reviewer
     if anchor:
         for k, v in anchor.items():
             if isinstance(v, dict):
                 for kk, vv in v.items(): an.append([f"{k}.{kk}", _num(vv), None, None, None, "", Label.CALC.value])
-            elif k != "exceptions": an.append([k, _num(v), None, None, None, "", Label.CALC.value])
+            elif k not in ("exceptions", "investors", "source"):
+                an.append([k, _num(v), None, None, None, "", Label.CALC.value])
+        an.append(["allocation list source", anchor.get("source") or "entered by a reviewer", None, None, None, "", Label.FACT.value])
+        if anchor.get("investors"):
+            an.append([]); an.append(["investor", "category", "shares", "amount (INR)", "share of anchor book %", "", ""])
+            tot = sum((i["amount"] for i in anchor["investors"]), 0)
+            for i in sorted(anchor["investors"], key=lambda i: i["amount"], reverse=True):
+                an.append([i["investor"], i["category"], _num(i["shares"]), _num(i["amount"]), _num(i["amount"] / tot * 100) if tot else None, "", Label.FACT.value])
         for note in anchor.get("exceptions", []):
             an.append(["note", note, None, None, None, "", Label.CALC.value])
     else:
         an.append(["per-investor allocation analysis", "not calculated", None, None, None,
-                   "no per-investor allocation list supplied (none of the registered documents lists the anchor investors); "
-                   "enter it through the anchor input", Label.PENDING.value])
+                   "no per-investor allocation list supplied and no registered anchor letter listed the investors; "
+                   "register the anchor letter or enter the list through the anchor input", Label.PENDING.value])
     _finish(an, {1: 38, 2: 18, 6: 60})
     ex = wb.create_sheet("Exceptions"); ex.append(["category", "item", "severity", "detail", "status"])
     for r in exceptions: ex.append([r[h] for h in ("category", "item", "severity", "detail", "status")])

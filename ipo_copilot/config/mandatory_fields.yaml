@@ -13,9 +13,10 @@ fields:
     aliases: ["price band upper", "cap price", "upper end of the price band"]
     patterns: ['higher end of (?:the )?Price Band is\s*₹\s*(\[●\]|[\d,]+(?:\.\d+)?)']
     sources:
-      price_band_ad: ['Cap Price of {cur}{num} per Equity Share', 'Price Band of {cur}[\d,.]+ to {cur}{num}']
+      price_band_ad: ['Cap Price of {cur}{num} per Equity Share', 'Price Band of {cur}[\d,.]+ to {cur}{num}', 'At Cap Price of {num}', 'Price Band:[^\d]{0,4}[\d,.]+ to {num}']
       prospectus: ['Cap Price The higher end of the Price Band, i\.e\. {cur}{num}', 'Price Band of {cur}[\d,.]+ to {cur}{num}']
       basis_for_offer_price: ['Price Band of {cur}[\d,.]+ to {cur}{num}']
+      market_snapshot: ['Price Range {cur}[\d,.]+ to {cur}{num}']
   - name: price_band_lower
     group: issue
     critical: true
@@ -25,9 +26,10 @@ fields:
     aliases: ["price band lower", "floor price", "lower end of the price band"]
     patterns: ['lower end of (?:the )?Price Band is\s*₹\s*(\[●\]|[\d,]+(?:\.\d+)?)']
     sources:
-      price_band_ad: ['Floor Price of {cur}{num} per Equity Share', 'Price Band of {cur}{num} to {cur}']
+      price_band_ad: ['Floor Price of {cur}{num} per Equity Share', 'Price Band of {cur}{num} to {cur}', 'At Floor Price of {num}', 'Price Band:[^\d]{0,4}{num} to']
       prospectus: ['Floor Price The lower end of the Price Band, being {cur}{num}', 'Price Band of {cur}{num} to {cur}']
       basis_for_offer_price: ['Price Band of {cur}{num} to {cur}']
+      market_snapshot: ['Price Range {cur}{num} to {cur}']
   - name: fresh_issue_size
     group: issue
     critical: true
@@ -93,7 +95,7 @@ fields:
     unit: INR
     aliases: ["anchor investor allocation price"]
     sources:
-      anchor_letter: ['subscribed today at {cur}{num}']
+      anchor_letter: ['subscribed today at {cur}{num}', 'Anchor Investor Allocation Price of {cur}{num}']
       prospectus: ['Anchor Investor Allocation Price The final price, being {cur}{num}']
       basis_of_allotment: ['Anchor Investor Of{1,2}\s?er Price of {cur}{num}']
   - name: anchor_shares
@@ -103,7 +105,8 @@ fields:
     unit: shares
     aliases: ["shares allocated to anchor investors"]
     sources:
-      anchor_letter: ['portion in the Public\s+Issue of [^,]+, {num} equity shares have been subscribed']
+      anchor_letter: ['portion in the Public\s+Issue of [^,]+, {num} equity shares have been subscribed',
+                      'finalized the allocation of {num} Equity Shares in aggregate, to Anchor Investors']
       prospectus: ['Anchor Investor Portion 60% of the QIB Portion,? consisting of {num}']
       basis_of_allotment: ['allocated {num} Equity Shares to [\d,]+ Anchor Investors']
   - name: anchor_investors
@@ -120,7 +123,8 @@ fields:
     type: date
     aliases: ["bid/offer opens on"]
     sources:
-      price_band_ad: ['Bid/\s*Offer Opens On\s*(?:\(\d\)\s*)?{wd}{date}']
+      price_band_ad: ['Bid/\s*Offer Opens On\s*:?\s*(?:\(\d\)\s*)?{wd}{date}']
+      market_snapshot: ['Issue Period {date} to']
       prospectus: ['Bid/\s*Offer opened on\s*(?:\(\d\)\s*)?{wd}{date}']
   - name: bid_close_date
     group: issue
@@ -128,7 +132,8 @@ fields:
     type: date
     aliases: ["bid/offer closes on"]
     sources:
-      price_band_ad: ['Bid/\s*Offer Closes On\s*(?:\(\d\)\s*)?{wd}{date}']
+      price_band_ad: ['Bid/\s*Offer Closes On\s*:?\s*(?:\(\d\)\s*)?{wd}{date}']
+      market_snapshot: ['Issue Period \d{1,2}-[A-Za-z]{3,9}-\d{4} to {date}']
       prospectus: ['Bid/\s*Offer closed on\s*(?:\(\d\)\s*)?{wd}{date}']
   - name: listing_date
     group: issue
@@ -195,7 +200,8 @@ fields:
      sources: {prospectus: ['made pursuant to (Regulation [\d()A-Za-z]+) of the Securities and Exchange Board of India \(Issue of Capital']}}
   - {name: bid_lot_size, group: issue, critical: false, type: number, unit: shares, rhp_section: "Definitions and Abbreviations", aliases: ['bid lot'],
      patterns: ['Bid Lot\s*(\[●\]|[\d,]+) Equity Shares'],
-     sources: {prospectus: ['Bid Lot\s*{num} Equity Shares'], price_band_ad: ['MINIMUM OF {num} EQUITY SHARES OF FACE VALUE']}}
+     sources: {prospectus: ['Bid Lot\s*{num} Equity Shares'], price_band_ad: ['MINIMUM OF {num} EQUITY SHARES OF FACE VALUE'],
+                market_snapshot: ['Bid Lot {num} Equity Shares', 'Lot size {num} Equity Shares']}}
   - {name: employee_discount_per_share, group: issue, critical: false, type: number, unit: INR, first_pages: 120, aliases: ['employee discount'],
      sources: {prospectus: ['A discount of {cur}{num} per Equity Share (?:was|is) offered to Eligible Employees Bidding in the Employee Reservation Portion']}}
   - {name: premium_per_share, group: issue, critical: false, type: number, unit: INR, aliases: ['premium per equity share'],
@@ -204,10 +210,12 @@ fields:
      sources: {prospectus: ['Net Offer\s*{num} Equity Shares of face value']}}
   - {name: qib_portion_shares, group: issue, critical: false, type: number, unit: shares, aliases: ['qib portion'],
      sources: {prospectus: ['A\) QIB Portion\S*\s*{num} Equity Shares']}}
+  - {name: qib_portion_excl_anchor_shares, group: issue, critical: false, type: number, unit: shares, aliases: ['qib portion excluding anchor'],
+     sources: {market_snapshot: ['QIB Not more than {num} Equity Shares \(Excluding Anchor']}}
   - {name: nii_portion_shares, group: issue, critical: false, type: number, unit: shares, aliases: ['non-institutional portion'],
-     sources: {prospectus: ['B\) Non-Institutional Portion\s*\S*\s*{num} Equity Shares']}}
+     sources: {prospectus: ['B\) Non-Institutional Portion\s*\S*\s*{num} Equity Shares'], market_snapshot: ['NIB \(Total\) Not less than {num} Equity Shares']}}
   - {name: retail_portion_shares, group: issue, critical: false, type: number, unit: shares, aliases: ['retail portion'],
-     sources: {prospectus: ['C\) Retail Portion\S*\s*{num} Equity Shares']}}
+     sources: {prospectus: ['C\) Retail Portion\S*\s*{num} Equity Shares'], market_snapshot: ['Retail Not less than {num} Equity Shares']}}
   # -- market information (stated in the offer documents; exchange snapshots are a separate document type, see coverage report)
   - {name: listing_exchanges, group: market, critical: false, type: text, rhp_section: "Cover and front matter", aliases: ['stock exchanges'],
      patterns: ['proposed to be listed on the Stock Exchanges, being (.{10,160}?) \(.{1,3}NSE'],
@@ -264,9 +272,11 @@ fields:
   - {name: anchor_alloc_fis_banks_shares, group: anchor, critical: false, type: number, unit: shares, nil_is_zero: true, aliases: ['anchor allocation FIS/BANKS'],
      sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+([-\d,]+)']}}
   - {name: anchor_alloc_mf_shares, group: anchor, critical: false, type: number, unit: shares, nil_is_zero: true, aliases: ['anchor allocation MFS'],
-     sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+[-\d,]+\s+([-\d,]+)']}}
+     sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+[-\d,]+\s+([-\d,]+)'],
+                anchor_letter: ['Out of the total allocation of [\d,]+ Equity Shares to the Anchor Investors, {num} Equity Shares \(i\.e\. [\d.]+% of the total allocation to Anchor Investors\) were allocated to \d+ domestic Mutual Funds']}}
   - {name: anchor_alloc_ic_shares, group: anchor, critical: false, type: number, unit: shares, nil_is_zero: true, aliases: ['anchor allocation ICS'],
-     sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+[-\d,]+\s+[-\d,]+\s+([-\d,]+)']}}
+     sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+[-\d,]+\s+[-\d,]+\s+([-\d,]+)'],
+                anchor_letter: ['Out of the total allocation of [\d,]+ Equity Shares to the Anchor Investors, {num} Equity Shares \(i\.e\. [\d.]+% of the total allocation to Anchor Investors\) were allocated to \d+ Life Insurance Compan']}}
   - {name: anchor_alloc_nbfc_shares, group: anchor, critical: false, type: number, unit: shares, nil_is_zero: true, aliases: ['anchor allocation NBFCS'],
      sources: {basis_of_allotment: ['CATEGORY FIS/BANKS MF.S IC.S NBFC.S AIF FPC/FPI INS PF OTHERS TOTAL Anchor\s+[-\d,]+\s+[-\d,]+\s+[-\d,]+\s+([-\d,]+)']}}
   - {name: anchor_alloc_aif_shares, group: anchor, critical: false, type: number, unit: shares, nil_is_zero: true, aliases: ['anchor allocation AIF'],

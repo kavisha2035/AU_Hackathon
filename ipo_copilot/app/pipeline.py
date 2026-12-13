@@ -58,6 +58,10 @@ class Case:
     approvals_required: int = 1
     version_outputs: dict[int, dict[str, Path]] = field(default_factory=dict)   # every version's files, kept
     ocr_notes: list[str] = field(default_factory=list)    # pages that needed OCR and could not be read
+    doc_notes: list[str] = field(default_factory=list)    # registered documents a structured reader could not use (shown as exceptions)
+    anchor_source: str | None = None                      # doc_id the anchor allocation list was read from (None = entered by a person)
+    anchor_checks: list[str] = field(default_factory=list)  # the anchor letter's own reconciliation (empty = rows add up to its totals)
+    exposure_stated: dict = field(default_factory=dict)   # percentages/amount stated on the exposure slide (CONFIDENTIAL; not masked by field)
 
     def __post_init__(self):
         self.root = Path(self.root); self.root.mkdir(parents=True, exist_ok=True)
@@ -96,7 +100,47 @@ class Case:
         self.conflicts, _ = reconcile([k for k in self.conflicts if k.field not in {o.field for o in doc_obs}],
                                       detect(self.observations + doc_obs))
         self.session = ReviewSession(self.case_id, self.fields, self.approvals_required)
+        self._read_structured_documents(P)
         return self.fields
+
+    def _read_structured_documents(self, P=None) -> None:
+        """Documents that are tables, not prose: the anchor letter (per-investor allocation), the rating rationale and the exposure
+        slide. A person's entries (API) are never overwritten; a document that cannot be read is reported, not skipped silently."""
+        from decimal import Decimal as D
+        from app.calc.anchor import Allocation
+        from app.extract.anchor_letter import parse_letter, to_allocations
+        from app.extract.exposure_doc import parse_exposure_slide
+        from app.extract.multidoc import read_pages
+        from app.extract.rating_doc import parse_rating
+        from app.policy.rating import Rating
+        self.doc_notes = []
+        for d in self.registry.docs.values():
+            try:
+                path = self.registry.path_of(d.doc_id)
+                if d.doc_type == "anchor_letter":
+                    L = parse_letter(read_pages(path))
+                    self.anchor_checks = L.problems
+                    if not L.rows or L.problems:
+                        self.doc_notes.append(f"{d.doc_id}: anchor allocation table not accepted ({'; '.join(L.problems) or 'no investor rows found'})")
+                    elif self.anchor_source in (None, d.doc_id):
+                        self.anchor_allocs = [Allocation(a["investor"], a["category"], a["shares"], a["amount"]) for a in to_allocations(L)]
+                        self.anchor_source = d.doc_id
+                elif d.doc_type == "rating_rationale":
+                    found = parse_rating(read_pages(path))
+                    if not found:
+                        self.doc_notes.append(f"{d.doc_id}: no credit rating statement recognised")
+                    self.ratings = [r for r in self.ratings if getattr(r, "source", "") != d.doc_id] + \
+                        [Rating(f["grade"], f["outlook"], f["entity"], f["agency"], source=f"{d.doc_id} p{f['page']}") for f in found]
+                elif d.doc_type == "exposure_summary" and path.suffix.lower() == ".pptx":
+                    ex = parse_exposure_slide(path)
+                    if ex["exposure_inr_cr"] is None and not ex["rows"]:
+                        self.doc_notes.append(f"{d.doc_id}: no exposure figures recognised on the slide")
+                    else:
+                        self.exposure_stated = dict(ex, doc_id=d.doc_id)
+                        if self.exposure.capmkt_existing is None and ex["exposure_inr_cr"] is not None:
+                            self.exposure.capmkt_existing = ex["exposure_inr_cr"] * D(10) ** 7
+            except Exception as e:                                     # noqa: BLE001 - reported to the reviewer, never swallowed
+                self.doc_notes.append(f"{d.doc_id} ({d.doc_type}): could not be read: {type(e).__name__}: {e}")
 
     def effective_fields(self) -> list[ExtractedField]:
         return [self.session.effective(f.name) for f in self.fields]
@@ -182,6 +226,8 @@ class Case:
             if m.status == "unverified":
                 rows.append(dict(category="unverified_calculation", item=m.metric, severity="medium",
                                  detail=m.status_reason or "an input is unverified", status="open"))
+        for n in self.doc_notes:
+            rows.append(dict(category="unparsed_document", item=n.split(":")[0], severity="medium", status="open", detail=n))
         if not self.anchor_allocs:
             rows.append(dict(category="missing_input", item="anchor_allocations", severity="medium", status="open",
                              detail="no per-investor anchor allocation list was supplied; anchor concentration and lock-in analysis not calculated"))
@@ -222,7 +268,14 @@ class Case:
         exc = self.exceptions()
         qib = self.qib_shares if self.qib_shares is not None else next(
             (f.value for f in flds if f.name == "qib_portion_shares" and isinstance(f.value, Decimal)), None)
+        if qib is None:      # the exchange table gives the QIB portion EXCLUDING the anchor portion: total QIB = that + the anchor shares
+            fv = {f.name: f.value for f in flds if isinstance(f.value, Decimal)}
+            if fv.get("qib_portion_excl_anchor_shares") is not None and fv.get("anchor_shares") is not None:
+                qib = fv["qib_portion_excl_anchor_shares"] + fv["anchor_shares"]
         anchor = analyse(self.anchor_allocs, qib) if self.anchor_allocs else None
+        if anchor:
+            anchor["source"] = self.anchor_source and f"{self.anchor_source} (anchor letter; rows reconcile to the letter's totals)"
+            anchor["investors"] = [dict(investor=a.investor, category=a.category, shares=a.shares, amount=a.amount) for a in self.anchor_allocs]
         out = self.root / f"v{v}"
         if out.exists() and any(out.iterdir()):
             raise ReviewError(f"output folder for v{v} already exists; refusing to overwrite a previous version")
