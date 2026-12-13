@@ -10,7 +10,7 @@ Decision support for IPO note and investment-working preparation (AU Bank DCM). 
 | Code decides | Decimal-only unrounded calculations, versioned policy rules, source-conflict detection | `app/calc`, `app/policy`, `app/validate` |
 | Humans approve | Reviewer corrections (reason + citation required), two-person citation acknowledgement, approval, versions, audit export | `app/audit`, `frontend/` |
 
-Outputs per approved version: `IPO_Working.xlsx` (live formulas), IC Note (`.docx` + `.pdf`), exceptions report, audit CSV.
+Outputs per version: `IPO_Working.xlsx` (live formulas), IC Note (`.docx` + `.pdf`), exceptions report, audit CSV and `Version_Manifest.json` (see "Output consistency and versions").
 
 ## Status (read this first)
 
@@ -66,7 +66,7 @@ Production-style UI: `npm run build` then serve `frontend/dist`.
 ### Walkthrough in the UI
 
 1. **Case setup**: create a case, upload the RHP and other documents (each shows its confidentiality; only public ones can ever reach an LLM), then run extraction.
-2. **Fields**: each value shows its page citation and page image. Accept, correct (reason required; a citation is required if the original had no source), or comment.
+2. **Fields**: each value shows its page citation and page image. Accept, correct (reason and a cited document and page are always required), or comment.
 3. **Source conflicts**: where sources disagree the system lists both. A reviewer picks one and gives a rationale. Nothing is auto-picked.
 4. **Bid scenarios**: enter bid scenarios, exposure and ratings, then run policy checks.
 5. **Exceptions**: open high/critical items block approval. Unverified citations must be acknowledged by a second user.
@@ -181,3 +181,13 @@ A page with (almost) no text layer that contains an image, or that renders as no
 
 ## IC note labels
 `[FACT]` extracted, `[CALC]` system calculation, `[AI]` AI narrative, `[PENDING REVIEWER]` a placeholder a human must fill (never labelled AI). Low-confidence values are marked UNVERIFIED and kept out of the AI narrative unless a reviewer accepts or corrects them.
+
+## Output consistency and versions
+- **One canonical value per field.** Outputs are built from the same effective fields that are frozen into the version snapshot, and `generate` asserts they match. Excel, Word, PDF, exceptions and audit CSV for a version therefore agree.
+- **Corrections need evidence.** `POST /cases/{id}/fields/{name}/correct` returns 409 without a reason and a cited `doc_id` and `page`. Resolving a source conflict (`/conflicts/{field}/resolve`) always applies the chosen value as a cited correction, replacing any earlier correction, so the audit log and the outputs cannot disagree.
+- **Stale outputs.** A correction made after generation opens a new version. `GET /cases/{id}/versions` returns `outputs_status` (`stale` when the files belong to an older version); the Versions tab shows a banner and the exception report gains a `stale_outputs` row. Approval is refused until outputs are generated for the current version. Earlier versions are never rewritten.
+- **Manifest and verification.** Each `v{n}/` folder holds `Version_Manifest.json` (field values, metrics, sha256 of every file). `GET /cases/{id}/versions/{n}/verify` recomputes the hashes and compares them with the snapshot; full approval also writes `Approval_Record.json`. Output downloads carry `X-Output-Version` and `X-Outputs-Stale` headers.
+- **Nil cells stay MISSING.** A table cell printed as "-" is never stored as 0; the field is MISSING with an excerpt naming the page. A reviewer may enter 0 with a citation. Until then dependent metrics (total debt, capital employed, EV multiples, debt-to-equity, ROCE) are reported as not calculated. `NOT_APPLICABLE` (for example fresh issue size in a pure offer for sale) is shown as such, not as 0.
+- **Calculation inputs** follow the RHP's definitions: EBIT = EBITDA - depreciation and amortisation; capital employed = total equity - intangibles - capital work in progress + long- and short-term borrowings + deferred tax liabilities (net); total debt = long- plus short-term borrowings. See `app/calc/provenance.py`.
+- **Anchor sheet** lists extracted `anchor_*` fields with document and page (MISSING shown as MISSING), reconciles category allocations to anchor shares and anchor share of the QIB portion, and marks the per-investor analysis "not calculated" until an allocation list is supplied via `PUT /cases/{id}/anchor`.
+- **IC note and exceptions.** Items are labelled FACT, CALC, AI or PENDING REVIEWER; narrative sections with no draft stay PENDING. Exceptions also list missing inputs (anchor allocations, exposure summary, no figures assumed) and unverified calculations.
