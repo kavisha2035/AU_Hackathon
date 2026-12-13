@@ -3,23 +3,47 @@ import React, { useEffect, useState } from "react";
 // Version diff between two frozen snapshots, and downloads of the latest generated outputs.
 export default function Versions({ api, caseId, versions, guard, tick }) {
   const snaps = versions?.snapshots || [];
-  const [a, setA] = useState(null);
-  const [b, setB] = useState(null);
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
   const [rows, setRows] = useState(null);
   const [files, setFiles] = useState([]);
-  useEffect(() => { if (snaps.length >= 2) { setA(snaps[snaps.length - 2]); setB(snaps[snaps.length - 1]); } }, [snaps.join(",")]);
+  const [diffErr, setDiffErr] = useState("");
+
+  useEffect(() => {
+    setA("");
+    setB("");
+    setRows(null);
+    setDiffErr("");
+  }, [caseId]);
+
   useEffect(() => { if (caseId) api.outputs(caseId).then(setFiles).catch(() => setFiles([])); }, [caseId, tick]);
+
+  const compare = () => {
+    if (!a || !b) { setDiffErr("Select both versions to compare."); return; }
+    if (a === b) { setDiffErr("Select two different versions."); return; }
+    setDiffErr("");
+    guard(async () => setRows(await api.diff(caseId, +a, +b)));
+  };
 
   return (
     <section>
       <h3>Version diff and downloads</h3>
       {snaps.length < 2 ? <p className="muted">Generate at least two versions to compare.</p> : (
-        <div className="row">
-          <select value={a ?? ""} onChange={(e) => setA(+e.target.value)}>{snaps.map((v) => <option key={v}>{v}</option>)}</select>
-          →
-          <select value={b ?? ""} onChange={(e) => setB(+e.target.value)}>{snaps.map((v) => <option key={v}>{v}</option>)}</select>
-          <button onClick={() => guard(async () => setRows(await api.diff(caseId, a, b)))}>Compare</button>
-        </div>
+        <>
+          <div className="row">
+            <select aria-label="base version" className={diffErr && !a ? "is-invalid" : ""} value={a} onChange={(e) => { setA(e.target.value); setDiffErr(""); }}>
+              <option value="">Select version…</option>
+              {snaps.map((v) => <option key={v} value={v}>v{v}</option>)}
+            </select>
+            →
+            <select aria-label="target version" className={diffErr && !b ? "is-invalid" : ""} value={b} onChange={(e) => { setB(e.target.value); setDiffErr(""); }}>
+              <option value="">Select version…</option>
+              {snaps.map((v) => <option key={v} value={v}>v{v}</option>)}
+            </select>
+            <button className="primary" onClick={compare}>Compare</button>
+          </div>
+          {diffErr && <div className="field-err" role="alert" style={{ marginBottom: 8 }}>{diffErr}</div>}
+        </>
       )}
       {(versions?.history || []).length > 0 && (
         <table><thead><tr><th>Version</th><th>State</th><th>Frozen by</th><th>Approved by</th></tr></thead>

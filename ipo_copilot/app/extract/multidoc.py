@@ -115,7 +115,8 @@ def combine(spec: dict, base: ExtractedField | None, cands: list[dict], searched
     cited = c.get("cited", True)
     docs = {c2["doc_id"] for c2 in cands}
     conf, st = (CONF_VERIFIED, V.VERIFIED) if (cited and len(docs) > 1) else (CONF_SINGLE, V.VERIFIED) if cited else (CONF_LOW, V.LOW_CONFIDENCE)
-    ex = c["excerpt"] + (f"  [also: {', '.join(f'{x['doc_id']} p{x['page']}' for x in cands[1:])}]" if len(cands) > 1 else "")
+    also = ", ".join(f"{x['doc_id']} p{x['page']}" for x in cands[1:])
+    ex = c["excerpt"] + (f"  [also: {also}]" if also else "")
     return ExtractedField(**head, value=c["value"], doc_id=c["doc_id"], page=c["page"], excerpt=ex, confidence=conf, status=st, candidates=shown)
 
 
