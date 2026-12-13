@@ -164,6 +164,8 @@ def test_unverified_citation_blocks_approval(tmp_path, monkeypatch):
     assert row["status"].startswith("acknowledged by bob")
     audit = c.get("/cases/b1/audit", headers=U("bob", "reviewer")).json()
     assert any(a["action"] == "acknowledge_unverified_citation" and a["reviewer"] == "bob" for a in audit)
+    assert c.post("/cases/b1/approve", headers=U("boss", "approver")).status_code == 409  # exceptions clear, but nothing generated yet
+    assert c.post("/cases/b1/generate", headers=U("alice", "reviewer")).status_code == 200
     assert c.post("/cases/b1/approve", headers=U("boss", "approver")).status_code == 200  # unblocked
 
     # re-correcting after approval opens v2 and drops the acknowledgement for the new value
@@ -175,4 +177,6 @@ def test_unverified_citation_blocks_approval(tmp_path, monkeypatch):
     fix("price_band_lower", "650")
     assert not any(x["category"] == "unverified_citation" for x in c.get("/cases/b1/exceptions", headers=H("analyst")).json())
     assert ack("bob", "reviewer", "n/a").status_code == 409                  # nothing unverified to acknowledge
+    assert c.post("/cases/b1/approve", headers=U("boss", "approver")).status_code == 409   # v2 has no outputs yet: stale
+    assert c.post("/cases/b1/generate", headers=U("alice", "reviewer")).status_code == 200
     assert c.post("/cases/b1/approve", headers=U("boss", "approver")).status_code == 200

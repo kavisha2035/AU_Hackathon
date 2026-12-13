@@ -13,7 +13,7 @@ excluded from the weighted score (never counted as a pass).
 | Source traceability (15) | 100% | each valued field has file + page and passes the citation check; each metric has formula + named inputs |
 | Policy compliance (15) | 100% | all 7 checks + limits return a status per scenario; blanking any input never yields PASS (mutation test) |
 | Output completeness (10) | >= 90% | IC note sections populated; with `sample_ic_note`, also lists sample headings missing from our template |
-| Productivity (10) | >= 60% | `manual_minutes` vs system compute time + `review_minutes` (both must be measured by a person) |
+| Productivity (10) | >= 60% | `baseline: {manual_minutes, review_minutes, measured_by, measured_on}` in the spec (or --manual-minutes / --review-minutes): a person-timed manual draft vs system compute time + timed review. Minutes with no recorded author and date are treated as placeholders and reported NOT MEASURED |
 | Usability and auditability (10) | demonstrated | scripted correct -> approve -> regenerate -> diff -> audit export on a scratch session |
 
 ## Running on Tonbo

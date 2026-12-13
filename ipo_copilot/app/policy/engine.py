@@ -25,15 +25,24 @@ def assert_policy_ok(rules_checksum: str | None, uploaded_checksum: str | None, 
         raise PolicyBlocked(f"clause reference missing (TBD) for rules: {noclause}")
 
 
+def _plain(x) -> str:
+    """Decimal as plain digits (never 5E+8 / 1.0E+9), for thresholds and results a reviewer reads."""
+    if isinstance(x, Decimal):
+        return format(x, "f") if "E" in str(x) else str(x)
+    if isinstance(x, (list, tuple)):
+        return "[" + ", ".join(_plain(i) for i in x) + "]"          # not "[Decimal('685.43'), ...]"
+    return str(x)
+
+
 def _t(rule, status, actual, thr, note="", scenario=None, clause="TBD"):
     return ComplianceTest(rule_id=rule, clause=clause, threshold=thr,
-                          actual=None if actual is None else str(actual), status=status,
+                          actual=None if actual is None else _plain(actual), status=status,
                           note=note, scenario=scenario)
 
 
 def min_mcap(price_lo, price_hi, shares, threshold_cr=D(2000)):
     if None in (price_lo, price_hi, shares):
-        return _t("MIN_MCAP", S.MANUAL_REVIEW, None, f">= {threshold_cr}cr", "input missing")
+        return _t("MIN_MCAP", S.MANUAL_REVIEW, None, f">= {_plain(threshold_cr)}cr", "input missing")
     lo, hi = price_lo * shares / CR, price_hi * shares / CR
     if lo >= threshold_cr:
         st = S.PASS
@@ -41,7 +50,7 @@ def min_mcap(price_lo, price_hi, shares, threshold_cr=D(2000)):
         st = S.FAIL
     else:
         st = S.CONDITIONAL
-    return _t("MIN_MCAP", st, f"{lo}cr-{hi}cr", f">= {threshold_cr}cr", "tested at both band ends")
+    return _t("MIN_MCAP", st, f"{_plain(lo)}cr-{_plain(hi)}cr", f">= {_plain(threshold_cr)}cr", "tested at both band ends")
 
 
 def profitability(pats: list[Decimal | None]):
@@ -73,7 +82,7 @@ def stop_loss(issue_price):
 
 def limit_check(rule_id, existing, proposed, limit, scenario):
     if None in (existing, proposed, limit) or limit == 0:
-        return _t(rule_id, S.MANUAL_REVIEW, None, str(limit), "input missing", scenario)
+        return _t(rule_id, S.MANUAL_REVIEW, None, _plain(limit), "input missing", scenario)
     util, head = utilisation_headroom(existing, proposed, limit)
-    return _t(rule_id, S.PASS if head >= 0 else S.FAIL, f"util={util} headroom={head}", str(limit),
+    return _t(rule_id, S.PASS if head >= 0 else S.FAIL, f"util={_plain(util)} headroom={_plain(head)}", _plain(limit),
               scenario=scenario)

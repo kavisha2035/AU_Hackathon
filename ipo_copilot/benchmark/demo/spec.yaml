@@ -4,8 +4,8 @@ ipo_type: mainboard
 documents:
   - {path: synthetic_rhp.pdf, doc_type: rhp, owner: synthetic}
 gold: gold.yaml
-manual_minutes: 480          # analyst's measured manual first-draft time
-review_minutes: 60           # measured reviewer time on the system draft
+# Productivity is NOT MEASURED until a real timed manual draft is recorded here (numbers without measured_by/on are ignored):
+# baseline: {manual_minutes: <timed manual first draft>, review_minutes: <timed review of the system draft>, measured_by: <name>, measured_on: <date>}
 scenarios: [{name: A, amount: 40000000}, {name: B, amount: 120000000}]
 exposure: {issuer_existing: 0, annual_ipo_existing: 0, capmkt_existing: 0, industry_group_existing: 450000000,
            issuer_limit: 1000000000, annual_ipo_limit: 1000000000, capmkt_limit: 1000000000}

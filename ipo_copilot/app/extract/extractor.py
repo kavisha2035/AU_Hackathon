@@ -68,7 +68,7 @@ def extract_field(spec: dict, doc_id: str, parsed: dict[int, ParsedPage], index:
     cands = []
     col = spec.get("col", col)
     typ = spec.get("type", "number")
-    placeholder = na = None
+    placeholder = na = nil_hit = None
     if spec.get("rules", True):          # rules: false => LLM-only field (no deterministic source is safe)
         # Rule sources in priority order; the first that yields a value is the rule candidate.
         for h in find_patterns(sel, [expand(p) for p in spec.get("patterns", [])]):
@@ -84,8 +84,11 @@ def extract_field(spec: dict, doc_id: str, parsed: dict[int, ParsedPage], index:
             for t in find_in_tables(sel, spec["aliases"], col, spec.get("period"))[:1]:
                 cands.append({"source": "table", **t})
         if typ == "number" and not cands and spec.get("period") and col is None:
-            for t in find_in_text_rows(sel, spec["aliases"], spec["period"])[:1]:
-                cands.append({"source": "text_rows", **t})
+            for t in find_in_text_rows(sel, spec["aliases"], spec["period"], True)[:1]:
+                if t.get("nil"):         # printed '-': a stated nil is NOT turned into 0; it stays missing, with the reason
+                    nil_hit = t
+                else:
+                    cands.append({"source": "text_rows", **t})
         if not cands:
             na = next(iter(find_patterns(sel, spec.get("na_patterns", []))), None)
     if llm is not None and llm_allowed:   # public documents only
@@ -111,6 +114,10 @@ def extract_field(spec: dict, doc_id: str, parsed: dict[int, ParsedPage], index:
     if not cands:
         if na:       # the document itself says the item does not apply: not a gap, and not a number
             return ExtractedField(**base, status=V.NOT_APPLICABLE, page=na["page"], excerpt=na["excerpt"], confidence=CONF_SINGLE)
+        if nil_hit:
+            return ExtractedField(**base, status=V.MISSING, page=nil_hit["page"],
+                                  excerpt=f"printed as '-' (nil) on p{nil_hit['page']}, not stored as 0: a reviewer may enter 0 citing that page. "
+                                          f"Row: {nil_hit['excerpt']}")
         if placeholder:
             return ExtractedField(**base, status=V.MISSING,
                                   excerpt=f"not disclosed in the RHP ([●] placeholder), p{placeholder['page']}: {placeholder['excerpt']}")

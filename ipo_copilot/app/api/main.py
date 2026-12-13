@@ -237,6 +237,10 @@ def extract_start(case_id: str, u: User = Depends(user)):
         raise HTTPException(409, "extraction already running for this case")
     if not any(d.doc_type == "rhp" for d in c.registry.docs.values()):
         raise HTTPException(400, "upload an rhp document first")
+    rhps = [d.doc_id for d in c.registry.docs.values() if d.doc_type == "rhp"]
+    if len(rhps) > 1:
+        raise ReviewError(f"{len(rhps)} documents of type rhp are registered ({', '.join(rhps)}); a case has one RHP. "
+                          f"Register the others as 'prospectus' or another specific type")
     job = JOBS[case_id] = Job()
     threading.Thread(target=_extract_job, args=(c, job), daemon=True, name=f"extract-{case_id}").start()
     return job.view()
@@ -312,7 +316,7 @@ def correct(case_id: str, name: str, body: Correction, u: User = Depends(user)):
     cite = None
     if body.doc_id or body.page:
         cite = _check_citation(c, v, body)
-    return c.session.correct(name, v, u.name, u.role, body.reason, cite)
+    return c.session.correct(name, v, u.name, u.role, body.reason, cite, require_citation=True)   # every correction needs evidence
 
 
 class Ack(BaseModel):
@@ -324,9 +328,17 @@ def acknowledge_citation(case_id: str, name: str, body: Ack, u: User = Depends(u
     return live(case_id).session.acknowledge_citation(name, u.name, u.role, body.rationale)
 
 
+class CommentBody(BaseModel):
+    text: str
+
+
 @app.post("/cases/{case_id}/fields/{name}/comment")
-def comment(case_id: str, name: str, text: str, u: User = Depends(user)):
-    return live(case_id).session.comment(name, u.name, u.role, text)
+def comment(case_id: str, name: str, text: str | None = None, body: CommentBody | None = None, u: User = Depends(user)):
+    """Comment text from the JSON body {"text": ...} (preferred) or the ?text= query parameter (kept for older clients)."""
+    t = (body.text if body else None) or text
+    if not t or not t.strip():
+        raise HTTPException(400, "comment text is required")
+    return live(case_id).session.comment(name, u.name, u.role, t)
 
 
 class Scen(BaseModel):
@@ -347,6 +359,18 @@ def policy(case_id: str, u: User = Depends(user)):
     return {"blocked": c.policy_blocked, "policy": c.policy_info, "tests": c.tests_for(u.role)}
 
 
+@app.get("/cases/{case_id}/metrics")
+def metrics(case_id: str, u: User = Depends(user)):
+    """Calculated metrics with source status and lineage (every input -> extracted field -> document and page).
+    Built from the extracted fields only, so no confidential exposure data is involved."""
+    c = case(case_id)
+    if not c.session:
+        return []
+    return [dict(metric=m.metric, result=None if m.result is None else str(m.result), unit=m.unit, formula=m.formula,
+                 period=m.period, status=m.status, reason=m.status_reason or m.exception, lineage=m.lineage)
+            for m in c.metrics()]
+
+
 @app.get("/cases/{case_id}/exceptions")
 def exceptions(case_id: str, u: User = Depends(user)):
     c = case(case_id)
@@ -365,7 +389,13 @@ def generate(case_id: str, u: User = Depends(user)):
 @app.post("/cases/{case_id}/approve")
 def approve(case_id: str, u: User = Depends(user)):
     c = live(case_id)
-    return c.session.approve(u.name, u.role, c.exceptions())
+    v = c.session.version
+    ev = c.session.approve(u.name, u.role, c.exceptions(), outputs_ready=v in c.version_outputs)
+    if v in c.session.approvals:             # fully approved: leave a record next to that version's (frozen) files
+        import json
+        (c.root / f"v{v}" / "Approval_Record.json").write_text(json.dumps(
+            dict(version=v, snapshot_sha256=c.session._meta()[v]["sha256"], **c.session.approvals[v]), indent=1), encoding="utf-8")
+    return ev
 
 
 @app.get("/cases/{case_id}/outputs/{name}")
@@ -378,7 +408,9 @@ def output(case_id: str, name: str, version: int | None = None, u: User = Depend
     from app.core.access import can_view
     if c.has_confidential() and not can_view(u.role, Confidentiality.CONFIDENTIAL):
         raise Forbidden(f"role {u.role.value} may not download outputs that contain confidential exposure data")
-    return FileResponse(p)
+    st = c.outputs_status()
+    return FileResponse(p, headers={"X-Output-Version": str(version or st["outputs_version"]),
+                                    "X-Outputs-Stale": str(bool(version is None and st["stale"])).lower()})
 
 
 @app.get("/cases/{case_id}/diff")
@@ -421,11 +453,21 @@ def audit(case_id: str, version: int | None = None, u: User = Depends(user)):
 def versions(case_id: str, u: User = Depends(user)):
     s = case(case_id).session
     if s is None:
-        return {"current": 1, "status": "draft", "snapshots": [], "approvals": {}, "history": [], "outputs": {}, "tampered": []}
+        return {"current": 1, "status": "draft", "snapshots": [], "approvals": {}, "history": [], "outputs": {}, "tampered": [],
+                "outputs_status": {"outputs_version": None, "current_version": None, "stale": False}}
     c = case(case_id)
     return {"current": s.version, "status": s.status, "snapshots": sorted(s.snapshots), "approvals": s.approvals,
             "history": s.history(), "outputs": {v: sorted(f) for v, f in c.version_outputs.items()},
-            "tampered": s.verify_snapshots()}
+            "tampered": s.verify_snapshots(), "outputs_status": c.outputs_status()}
+
+
+@app.get("/cases/{case_id}/versions/{version}/verify")
+def verify_version(case_id: str, version: int, u: User = Depends(user)):
+    """Do the exported files of this version still match its manifest and frozen snapshot?"""
+    c = case(case_id)
+    if c.session is None or version not in c.session.snapshots:
+        raise HTTPException(404, "no such version")
+    return c.verify_version(version)
 
 
 class Obs(BaseModel):
@@ -496,13 +538,22 @@ def resolve_conflict(case_id: str, field: str, body: Resolution, u: User = Depen
     except (ValueError, IndexError) as e:
         raise ReviewError(str(e))
     c.session.record_event(ev)
-    # A cross-document disagreement leaves the field without a value. The reviewer's choice becomes the field's
-    # (corrected) value, cited to the chosen document and page, through the normal correction path and audit trail.
+    # The reviewer's choice becomes the field's value, cited to the chosen document and page, through the normal correction
+    # path and audit trail. This applies whenever the field's current value differs from the choice: a cross-document
+    # disagreement that left the field empty, but also an earlier reviewer correction or extraction the choice overrules.
+    # (Otherwise the audit log would say "resolved to 700" while the workbook and note kept 710.)
     fld = next((f for f in c.fields if f.name == field), None)
-    if fld is not None and fld.status.value == "conflict" and any(x.get("source") == "document" for x in fld.candidates):
+    if fld is not None:
         o = k.chosen
-        c.session.correct(field, o.value, u.name, u.role, f"conflict resolved: {body.rationale.strip()}",
-                          citation=dict(doc_id=o.doc_id, page=o.page, excerpt=f"{o.source_type}: {o.value}", verified=True))
+        cur = c.session.effective(field).value
+        try:
+            same = cur is not None and Decimal(str(cur)) == Decimal(str(o.value))
+        except Exception:                                           # noqa: BLE001  non-numeric field
+            same = cur is not None and str(cur) == str(o.value)
+        if not same and o.doc_id and o.page:
+            c.session.correct(field, o.value, u.name, u.role, f"conflict resolved: {body.rationale.strip()}",
+                              citation=_check_citation(c, o.value, Correction(value=str(o.value), reason="", doc_id=o.doc_id, page=o.page,
+                                                                              excerpt=f"{o.source_type}: {o.value}")))
     return ev
 
 

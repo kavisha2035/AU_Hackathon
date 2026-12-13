@@ -68,7 +68,11 @@ class Case:
         """progress(stage, done, total) is called as work proceeds and may raise to cancel; the case is only
         updated when extraction completes, so a cancelled or failed run leaves any previous result untouched."""
         P = progress or (lambda stage, done, total: None)
-        rhp = rhp_doc_id or next(d.doc_id for d in self.registry.docs.values() if d.doc_type == "rhp")
+        rhps = [d.doc_id for d in self.registry.docs.values() if d.doc_type == "rhp"]
+        if rhp_doc_id is None and len(rhps) > 1:        # never silently take the first: the reviewer says which one
+            raise ReviewError(f"{len(rhps)} documents of type rhp are registered ({', '.join(rhps)}); a case has one RHP. "
+                              f"Register the others as 'prospectus' (or another specific type), or pass rhp_doc_id")
+        rhp = rhp_doc_id or rhps[0] if rhps else next(iter(()))        # StopIteration => "upload an rhp document first"
         path = self.registry.path_of(rhp)
         all_specs = load_fields()
         fields = [f for f in all_specs if f.get("rhp_section")]       # read from the RHP's sections; the rest come from other documents
@@ -172,7 +176,22 @@ class Case:
 
     def exceptions(self, role: Role | None = None) -> list[dict]:
         tests = self.tests if role is None else self.tests_for(role)
-        return build_report(self.effective_fields(), self.conflicts, self.registry, self.metrics(), tests)
+        mets = self.metrics()
+        rows = build_report(self.effective_fields(), self.conflicts, self.registry, mets, tests)
+        for m in mets:          # a number computed from an unverified input is reported, not just flagged in the note
+            if m.status == "unverified":
+                rows.append(dict(category="unverified_calculation", item=m.metric, severity="medium",
+                                 detail=m.status_reason or "an input is unverified", status="open"))
+        if not self.anchor_allocs:
+            rows.append(dict(category="missing_input", item="anchor_allocations", severity="medium", status="open",
+                             detail="no per-investor anchor allocation list was supplied; anchor concentration and lock-in analysis not calculated"))
+        if not any(v is not None for v in vars(self.exposure).values()):
+            rows.append(dict(category="missing_input", item="capital_market_exposure", severity="medium", status="open",
+                             detail="no exposure summary was entered; exposure and limit checks cannot be concluded (no figures are assumed)"))
+        if self.session is not None and self.outputs_status()["stale"] and self.version_outputs:
+            rows.append(dict(category="stale_outputs", item="generated_outputs", severity="medium", status="open",
+                             detail="the case changed after the latest outputs were generated; regenerate before relying on or approving them"))
+        return rows
 
     # ---- narrative context: PUBLIC RHP excerpts only
     def context_for(self, section: str, max_pages: int = 12, max_chars: int = 12000) -> str | None:
@@ -188,15 +207,28 @@ class Case:
 
     # ---- step 5/6: regenerate outputs from the frozen snapshot
     def generate(self, actor: str, llm=None, role=None) -> dict[str, Path]:
+        """Freeze a new version and build EVERY output from that one snapshot, so the workbook, note, PDF, exception
+        report, audit log and manifest all carry the same values and the same version number."""
+        if not self.tests and self.session is not None:
+            self.run_policy()          # deterministic checks; blocked/manual-review results are shown, never skipped silently
         mets = self.metrics()
         # every call freezes a NEW version (snapshot of fields + calculated metrics); earlier drafts and approved versions are kept
         self.session.regenerate(actor, role, [_metric_record(m) for m in mets])
-        flds, exc = self.effective_fields(), self.exceptions()
-        anchor = analyse(self.anchor_allocs, self.qib_shares) if self.anchor_allocs else None
-        v = self.session.version; out = self.root / f"v{v}"
+        v = self.session.version
+        snap = self.session.snapshots[v]
+        flds = self.effective_fields()
+        if {f.name: f.model_dump(mode="json") for f in flds} != snap:     # outputs must be built from exactly what was frozen
+            raise ReviewError(f"v{v}: the values changed while the snapshot was being frozen; regenerate")
+        exc = self.exceptions()
+        qib = self.qib_shares if self.qib_shares is not None else next(
+            (f.value for f in flds if f.name == "qib_portion_shares" and isinstance(f.value, Decimal)), None)
+        anchor = analyse(self.anchor_allocs, qib) if self.anchor_allocs else None
+        out = self.root / f"v{v}"
         if out.exists() and any(out.iterdir()):
             raise ReviewError(f"output folder for v{v} already exists; refusing to overwrite a previous version")
         out.mkdir(exist_ok=True)
+        sha = self.session._meta()[v]["sha256"]
+        vinfo = {"version": f"v{v}", "snapshot sha256": sha, "status when generated": self.session.status}
         fin = self.fin_inputs()
         e = self.exposure
         limits = {"issuer": (e.issuer_existing, e.issuer_limit), "annual_ipo": (e.annual_ipo_existing, e.annual_ipo_limit),
@@ -204,7 +236,7 @@ class Case:
         write_working(out / "IPO_Working.xlsx", flds, fin, [(s.name, s.amount) for s in self.scenarios],
                       limits, self.tests, anchor, exc, policy_info=self._policy_info_now(),
                       documents=list(self.registry.docs.values()),
-                      trust=self._trust_view(mets))
+                      trust=self._trust_view(mets), version_info=vinfo)
         secs = build_note(self.ipo_type, flds, mets, self.tests, anchor, llm, context_for=self.context_for,
                          accepted=set(self.session.accepted))
         who = f"ai:{getattr(llm, 'model', type(llm).__name__)}"
@@ -213,10 +245,67 @@ class Case:
                 self.session.record_event(AuditEvent(
                     actor=who, action="ai_narrative", timestamp=datetime.now(timezone.utc), field=f"section:{sec.key}",
                     after=sec.narrative, reason=sec.narrative_note))
-        write_docx(secs, out / "IC_Note.docx"); write_pdf(secs, out / "IC_Note.pdf")
+        title = f"IC Note (DRAFT) - {self.case_id} - v{v} - snapshot {sha[:12]}"
+        write_docx(secs, out / "IC_Note.docx", title); write_pdf(secs, out / "IC_Note.pdf", title)
         write_xlsx(exc, out / "Exception_Report.xlsx")
         self.session.export_audit(out / "Audit_Log.csv", Role.APPROVER)
+        self._write_manifest(out, v, sha, flds, mets)
         self.outputs = {p.name: p for p in out.iterdir()}
         self.version_outputs[v] = dict(self.outputs)
         self.completeness = completeness(secs)
         return self.outputs
+
+    def _write_manifest(self, out: Path, v: int, sha: str, flds, mets) -> None:
+        import hashlib, json
+        files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(out.iterdir())}
+        manifest = dict(
+            case_id=self.case_id, version=v, status_when_generated=self.session.status, snapshot_sha256=sha,
+            generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            fields={f.name: dict(value=None if f.value is None else str(f.value), status=f.status.value, doc_id=f.doc_id, page=f.page)
+                    for f in flds},
+            metrics={m.metric: dict(result=None if m.result is None else str(m.result), status=m.status) for m in mets},
+            files=files)
+        (out / "Version_Manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+
+    def verify_version(self, v: int) -> dict:
+        """Cross-check one generated version: every file still matches the manifest hash, the manifest and the frozen
+        snapshot agree, and the workbook's Extracted sheet holds the snapshot's values. {"ok": bool, "problems": [...]}"""
+        import hashlib, json
+        from openpyxl import load_workbook
+        out = self.root / f"v{v}"; problems = []
+        try:
+            man = json.loads((out / "Version_Manifest.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"ok": False, "problems": [f"v{v}: no readable Version_Manifest.json"]}
+        for name, h in man["files"].items():
+            p = out / name
+            if not p.exists(): problems.append(f"{name} is missing")
+            elif hashlib.sha256(p.read_bytes()).hexdigest() != h: problems.append(f"{name} changed after generation")
+        snap = self.session.snapshots.get(v)
+        if snap is None:
+            problems.append(f"no frozen snapshot for v{v}")
+        else:
+            if man["snapshot_sha256"] != self.session._meta().get(v, {}).get("sha256"): problems.append("manifest and snapshot hash differ")
+            if v in self.session.verify_snapshots(): problems.append("stored snapshot fails its integrity hash")
+            for n, rec in man["fields"].items():
+                sv = snap[n]["value"]
+                if (None if sv is None else str(sv)) != rec["value"]: problems.append(f"manifest value of {n} differs from the snapshot")
+        wp = out / "IPO_Working.xlsx"
+        if wp.exists() and snap is not None:
+            ws = load_workbook(wp)["Extracted"]
+            for r in ws.iter_rows(min_row=2, values_only=True):
+                n, val = r[0], r[1]
+                sv = snap.get(n, {}).get("value")
+                if sv is None: continue
+                try: ok = abs(float(val) - float(sv)) < 1e-9
+                except (TypeError, ValueError): ok = str(val) == str(sv)
+                if not ok: problems.append(f"workbook {n}={val} but snapshot says {sv}")
+        return {"ok": not problems, "problems": problems}
+
+    def outputs_status(self) -> dict:
+        """Are the downloadable outputs the ones for the current state of the case? Stale = nothing generated yet, or
+        the case has moved on (a correction opened a newer version) since the latest outputs were built."""
+        latest = max(self.version_outputs) if self.version_outputs else None
+        cur = self.session.version if self.session else None
+        stale = bool(self.session) and (latest is None or latest < cur or self.session.is_stale())
+        return dict(outputs_version=latest, current_version=cur, stale=stale)

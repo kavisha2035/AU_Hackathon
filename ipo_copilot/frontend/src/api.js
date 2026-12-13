@@ -37,19 +37,21 @@ export function makeApi(user, role, token) {
     resolve: (c, field, chosen_index, rationale) => post(`/cases/${c}/conflicts/${field}/resolve`, { chosen_index, rationale }),
     outputs: (c) => call(`/cases/${c}/outputs`),
     diff: (c, a, b) => call(`/cases/${c}/diff?a=${a}&b=${b}`),
-    downloadFile: async (c, name) => {
-      const url = URL.createObjectURL(await (await call(`/cases/${c}/outputs/${name}`)).blob());
+    downloadFile: async (c, name, version) => {
+      const q = version ? `?version=${version}` : "";   // any earlier version stays downloadable
+      const url = URL.createObjectURL(await (await call(`/cases/${c}/outputs/${name}${q}`)).blob());
       const a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
     },
     fields: (c) => call(`/cases/${c}/fields`),
     exceptions: (c) => call(`/cases/${c}/exceptions`),
     versions: (c) => call(`/cases/${c}/versions`),
-    audit: (c) => call(`/cases/${c}/audit`),
+    audit: (c, version) => call(`/cases/${c}/audit${version ? `?version=${version}` : ""}`),
+    metrics: (c) => call(`/cases/${c}/metrics`),
     accept: (c, f) => post(`/cases/${c}/fields/${f}/accept`),
     correct: (c, f, value, reason, cite = {}) => post(`/cases/${c}/fields/${f}/correct`, { value, reason, ...cite }),
     acknowledge: (c, f, rationale) => post(`/cases/${c}/fields/${f}/acknowledge-citation`, { rationale }),
     documents: (c) => call(`/cases/${c}/documents`),
-    comment: (c, f, text) => post(`/cases/${c}/fields/${f}/comment?text=${encodeURIComponent(text)}`),
+    comment: (c, f, text) => post(`/cases/${c}/fields/${f}/comment`, { text }),
     setScenarios: (c, list) => call(`/cases/${c}/scenarios`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(list) }),
     runPolicy: (c) => post(`/cases/${c}/policy/run`),
     generate: (c) => post(`/cases/${c}/generate`),

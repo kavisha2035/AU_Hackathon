@@ -20,6 +20,7 @@ export default function Setup({ api, caseId, guard, refresh }) {
   const [docType, setDocType] = useState("");
   const [owner, setOwner] = useState("");
   const [retrieved, setRetrieved] = useState("");
+  const [docVersion, setDocVersion] = useState("");
   const [file, setFile] = useState(null);
   const [docs, setDocs] = useState([]);
   const [docErrs, setDocErrs] = useState({});
@@ -91,6 +92,7 @@ export default function Setup({ api, caseId, guard, refresh }) {
       f.append("doc_type", docType);
       f.append("source_owner", owner.trim());
       f.append("file", file);
+      if (docVersion.trim()) f.append("version", docVersion.trim());
       if (docType === "market_snapshot") f.append("retrieved_at", new Date(retrieved).toISOString());
       const d = await api.upload(caseId, f);
       setDocs((x) => [...x, d]);
@@ -99,6 +101,7 @@ export default function Setup({ api, caseId, guard, refresh }) {
       setDocType("");
       setOwner("");
       setRetrieved("");
+      setDocVersion("");
       setDocErrs({});
     }, "Uploaded and registered");
   };
@@ -134,6 +137,10 @@ export default function Setup({ api, caseId, guard, refresh }) {
             onChange={(e) => { setOwner(e.target.value); if (docErrs.owner) setDocErrs((x) => ({ ...x, owner: undefined })); }}
           />
           {docErrs.owner && <span className="field-err" role="alert">{docErrs.owner}</span>}
+        </div>
+        <div className="field span-2">
+          <label htmlFor="doc-version">Document version / date (optional)</label>
+          <input id="doc-version" placeholder="e.g. RHP dated 2026-06-01" value={docVersion} onChange={(e) => setDocVersion(e.target.value)} />
         </div>
         {docType === "market_snapshot" && (
           <div className="field span-2">
@@ -192,13 +199,15 @@ export default function Setup({ api, caseId, guard, refresh }) {
           <div className="section-label">Registered Documents ({docs.length})</div>
           <table>
             <thead>
-              <tr><th>ID</th><th>File</th><th>Confidentiality</th><th>Checksum</th></tr>
+              <tr><th>ID</th><th>Type</th><th>File</th><th>Version</th><th>Confidentiality</th><th>Checksum</th></tr>
             </thead>
             <tbody>
               {docs.map((d) => (
                 <tr key={d.doc_id}>
                   <td className="mono">{d.doc_id}</td>
+                  <td>{d.doc_type}</td>
                   <td>{d.file_name}</td>
+                  <td>{d.version || "—"}</td>
                   <td>
                     <span className={`tag ${d.confidentiality === "public" ? "verified" : "low_confidence"}`}>
                       {d.confidentiality}

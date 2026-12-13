@@ -30,7 +30,9 @@ def full(**over):
             F("ebitda_fy26", "500", page=12), F("restated_pat_fy26", "300", page=10), F("restated_pat_fy25", "250", page=10),
             F("net_worth_fy26", "1500", page=13), F("long_term_borrowings_fy26", "100", page=14),
             F("short_term_borrowings_fy26", "50", page=14), F("cash_and_bank_balances_fy26", "80", page=15),
-            F("restated_profit_before_tax_fy26", "400", page=10), F("finance_costs_fy26", "30", page=10),
+            F("depreciation_and_amortisation_fy26", "70", page=10), F("total_equity_fy26", "1500", page=12),
+            F("intangible_assets_fy26", "100", page=12), F("capital_work_in_progress_fy26", "50", page=12),
+            F("deferred_tax_liabilities_net_fy26", "20", page=12),
             F("post_issue_shares", "50000000", page=5, doc="rhp-002"), F("price_band_upper", "100", page=1, doc="pb-001")]
     d = {f.name: f for f in base}
     for k, v in over.items():
@@ -50,13 +52,14 @@ def by(ms): return {m.metric: m for m in ms}
 
 # ---- 1. inputs mapped to extracted fields --------------------------------------------------------
 def test_every_requested_input_is_mapped_to_an_extracted_field():
-    for k in ("revenue", "net_worth", "total_debt", "cash", "ebit"):
+    for k in ("revenue", "net_worth", "total_debt", "cash", "ebit", "capital_employed"):
         assert INPUT_SOURCES[k], k
     c = case_with(full())
     v = c.fin_inputs()
     assert v["revenue"] == D(2000) and v["prev_revenue"] == D(1600) and v["net_worth"] == D(1500) and v["cash"] == D(80)
     assert v["total_debt"] == D(150)                       # long-term + short-term borrowings
-    assert v["ebit"] == D(430)                             # profit before tax + finance costs
+    assert v["ebit"] == D(430)                             # RHP definition: EBITDA - depreciation and amortisation
+    assert v["capital_employed"] == D(1520)                # RHP definition: equity - intangibles - CWIP + borrowings + deferred tax
     assert v["shares"] == D(50) and v["price"] == D(100)   # shares in millions
 
 
@@ -70,7 +73,7 @@ def test_chained_calculations_use_mapped_inputs():
     ev = mcap + D(150) - D(80)                              # mcap -> ev -> ev multiples (two-step chain)
     assert m["ev_to_ebitda"].result == ev / D(500) and m["ev_to_sales"].result == ev / D(2000)
     assert all(x.status == "verified" for x in m.values() if x.result is not None)
-    assert m["roce"].result is None and "capital_employed" in m["roce"].status_reason     # no field for it: never invented
+    assert m["roce"].result == D(430) / D(1520) and m["roce"].status == "verified"
 
 
 def test_a_missing_part_of_a_sum_blocks_the_calculation_and_names_it():
@@ -95,7 +98,7 @@ def test_every_calculation_input_records_document_and_page():
     ms = by(case_with(full()).metrics())
     lin = ms["ev_to_ebitda"].lineage                         # chain: price, shares -> mcap -> ev (+debt, cash) / ebitda
     assert set(lin) == {"price", "shares", "total_debt", "cash", "ebitda"}
-    assert lin["price"]["fields"] == [dict(field="price_band_upper", doc_id="pb-001", page=1, period=None,
+    assert lin["price"]["fields"] == [dict(field="price_band_upper", sign=1, doc_id="pb-001", page=1, period=None,
                                            period_months=None, period_basis=None, status="verified")]
     assert lin["shares"]["fields"][0]["doc_id"] == "rhp-002" and lin["shares"]["fields"][0]["page"] == 5
     debt = {f["field"]: (f["doc_id"], f["page"]) for f in lin["total_debt"]["fields"]}
@@ -285,7 +288,7 @@ def test_audit_history_spans_regenerations_with_version_and_source_at_event_time
     assert [r["version"] for r in rows if r["action"] == "regenerate"] == [1, 2, 3]
     corr = next(r for r in rows if r["action"] == "correct")
     assert (corr["source_file"], corr["page_section"]) == ("fs-1", 2) and corr["version"] == 2
-    assert [r["action"] for r in c.session.audit_rows(Role.APPROVER, version=1)] == ["regenerate"]
+    assert [r["action"] for r in c.session.audit_rows(Role.APPROVER, version=1)] == ["policy_run", "regenerate"]
     import csv
     for v in (1, 2, 3):                                                                      # each version's own audit export is kept
         text = (c.root / f"v{v}" / "Audit_Log.csv").read_text(encoding="utf-8")
@@ -327,3 +330,12 @@ def test_api_versions_history_diff_and_versioned_downloads(tmp_path, monkeypatch
     assert cl.get("/cases/vv/outputs/IPO_Working.xlsx?version=7", headers=H).status_code == 404
     rows = cl.get("/cases/vv/audit?version=1", headers={"X-User": "t", "X-Role": "approver"}).json()
     assert rows and {r["version"] for r in rows} == {1}
+
+
+def test_signed_parts_and_missing_part_of_capital_employed():
+    c = case_with(full(intangible_assets_fy26=None))
+    assert c.fin_inputs()["capital_employed"] is None                       # a missing deduction is never treated as 0
+    m = by(c.metrics())["roce"]
+    assert m.result is None and "intangible_assets_fy26" in m.status_reason
+    lin = by(case_with(full()).metrics())["roce"].lineage["capital_employed"]["fields"]
+    assert {f["field"]: f["sign"] for f in lin}["intangible_assets_fy26"] == -1

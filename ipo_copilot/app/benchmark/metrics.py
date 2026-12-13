@@ -236,7 +236,14 @@ def output_completeness(sections, sample_titles: list[str] | None = None) -> Res
 
 
 # 6. Productivity ----------------------------------------------------------------------------
-def productivity(manual_minutes: float | None, system_seconds: float, review_minutes: float | None) -> Result:
+def productivity(manual_minutes: float | None, system_seconds: float, review_minutes: float | None,
+                 unsourced: bool = False) -> Result:
+    """unsourced: the minutes came from a file with no record of who measured them and when. Such numbers are
+    placeholders, so the criterion is NOT MEASURED rather than a pass built on invented figures."""
+    if unsourced:
+        return _res("productivity", None, "NOT MEASURED: the baseline minutes in the spec have no recorded source; add "
+                    "`baseline: {manual_minutes, review_minutes, measured_by, measured_on}` from a real timed manual draft "
+                    "or pass --manual-minutes / --review-minutes", [])
     if not manual_minutes or review_minutes is None:
         return _res("productivity", None, "supply --manual-minutes (analyst baseline) and --review-minutes", [])
     system = system_seconds / 60 + review_minutes

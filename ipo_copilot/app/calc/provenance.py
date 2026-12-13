@@ -13,11 +13,14 @@ from dataclasses import dataclass, field
 from app.calc.periods import label_months
 from app.core.models import CalculatedMetric, ExtractedField, ValidationStatus as V
 
-# Calculation input -> the extracted field(s) it is read from. An input with several fields is their SUM and is only
-# available when every part is: a debt figure missing its short-term part would silently understate leverage.
-#   total_debt = long-term + short-term borrowings (lease liabilities are not borrowings and are left out)
-#   ebit       = restated profit before tax + finance costs (EBIT is not printed in the RHP summary financials)
-#   cash       = cash and bank balances (other bank balances / deposits are left out: the conservative reading)
+# Calculation input -> the extracted field(s) it is read from. An input with several fields is their SUM (a leading "-"
+# subtracts that field) and is only available when every part is: a debt figure missing its short-term part would
+# silently understate leverage. Definitions follow the RHP's own (Basis of KPIs / "Other Financial Information"):
+#   total_debt       = long-term + short-term borrowings (lease liabilities are not borrowings and are left out)
+#   ebit             = EBITDA - depreciation and amortisation            (RHP: "EBIT is calculated as EBITDA minus D&A")
+#   capital_employed = total equity - intangible assets - capital WIP + long- and short-term borrowings + deferred tax
+#                      liability                                          (RHP: definition of ROCE)
+#   cash             = cash and bank balances (other bank balances / deposits are left out: the conservative reading)
 INPUT_SOURCES: dict[str, list[str]] = {
     "revenue": ["revenue_from_operations_fy26"], "prev_revenue": ["revenue_from_operations_fy25"],
     "ebitda": ["ebitda_fy26"],
@@ -25,7 +28,9 @@ INPUT_SOURCES: dict[str, list[str]] = {
     "net_worth": ["net_worth_fy26"],
     "total_debt": ["long_term_borrowings_fy26", "short_term_borrowings_fy26"],
     "cash": ["cash_and_bank_balances_fy26"],
-    "ebit": ["restated_profit_before_tax_fy26", "finance_costs_fy26"],
+    "ebit": ["ebitda_fy26", "-depreciation_and_amortisation_fy26"],
+    "capital_employed": ["total_equity_fy26", "-intangible_assets_fy26", "-capital_work_in_progress_fy26",
+                         "long_term_borrowings_fy26", "short_term_borrowings_fy26", "deferred_tax_liabilities_net_fy26"],
     "shares": ["post_issue_shares"], "price": ["price_band_upper"],
 }
 # inputs that are flows over a period (their length matters); shares, price and balance-sheet items are point values
@@ -34,6 +39,10 @@ FLOW_INPUTS = {"revenue", "prev_revenue", "ebitda", "pat", "prev_pat", "ebit"}
 
 def _names(v) -> list[str]:
     return [v] if isinstance(v, str) else list(v)
+
+
+def _sign(n: str) -> tuple[int, str]:
+    return (-1, n[1:]) if n.startswith("-") else (1, n)
 
 DEPS: dict[str, list[str]] = {
     "ebitda_margin": ["ebitda", "revenue"], "pat_margin": ["pat", "revenue"],
@@ -89,7 +98,8 @@ def input_trust(fields: list[ExtractedField], accepted: set[str] | None = None,
     F = {f.name: f for f in fields}
     out = {}
     for k, spec in (sources or INPUT_SOURCES).items():
-        names = _names(spec)
+        names = [_sign(n)[1] for n in _names(spec)]
+        signs = [_sign(n)[0] for n in _names(spec)]
         parts = [(n, *field_trust(F.get(n), accepted)) for n in names]
         refs = []
         for n, st, _ in parts:
@@ -98,7 +108,7 @@ def input_trust(fields: list[ExtractedField], accepted: set[str] | None = None,
             basis = f.period_basis if f else None
             if f and pm is None:                         # older extractions: fall back to what the FY label implies
                 pm = label_months(f.period); basis = "label" if pm else None
-            refs.append(dict(field=n, doc_id=f.doc_id if f else None, page=f.page if f else None,
+            refs.append(dict(field=n, sign=signs[names.index(n)], doc_id=f.doc_id if f else None, page=f.page if f else None,
                              period=f.period if f else None, period_months=pm, period_basis=basis, status=st))
         bad = [(n, st, why) for n, st, why in parts if st != "verified"]
         miss = [x for x in bad if x[1] == "missing"]
@@ -108,7 +118,7 @@ def input_trust(fields: list[ExtractedField], accepted: set[str] | None = None,
             st, why = "unverified", "; ".join(f"{n}: {w}" if len(names) > 1 else w for n, _, w in bad)
         else:
             st, why = "verified", "; ".join(w for _, _, w in parts if w)
-        out[k] = InputTrust(k, st, " + ".join(names), why, refs)
+        out[k] = InputTrust(k, st, " + ".join(("- " if sg < 0 else "") + n for n, sg in zip(names, signs)).replace("+ - ", "- "), why, refs)
     return out
 
 
@@ -118,8 +128,9 @@ def input_values(fields: list[ExtractedField], sources: dict[str, str | list[str
     F = {f.name: f for f in fields}
     out = {}
     for k, spec in (sources or INPUT_SOURCES).items():
-        vals = [F[n].value if n in F else None for n in _names(spec)]
-        out[k] = sum(vals, Decimal(0)) if vals and all(isinstance(v, Decimal) for v in vals) else None
+        parts = [_sign(n) for n in _names(spec)]
+        vals = [F[n].value if n in F else None for _, n in parts]
+        out[k] = sum((sg * v for (sg, _), v in zip(parts, vals)), Decimal(0)) if vals and all(isinstance(v, Decimal) for v in vals) else None
     return out
 
 

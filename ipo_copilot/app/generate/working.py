@@ -69,7 +69,8 @@ def _num(v):
 def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Decimal | None],
                   scenarios: list[tuple[str, Decimal | None]], limits: dict[str, tuple], tests: list[ComplianceTest],
                   anchor: dict | None, exceptions: list[dict], policy_info: dict | None = None,
-                  documents: list[Document] | None = None, trust: dict | None = None) -> dict[str, str]:
+                  documents: list[Document] | None = None, trust: dict | None = None,
+                  version_info: dict | None = None) -> dict[str, str]:
     """limits: name -> (existing, limit) in INR. Returns map of metric -> formula cell for cross-checking."""
     wb = Workbook(); b = Font(bold=True)
     ws = wb.active; ws.title = "Extracted"
@@ -172,12 +173,47 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
     _finish(po, {1: 34, 7: 60})
 
     an = wb.create_sheet("Anchor")
-    for k, v in (anchor or {}).items():
-        if isinstance(v, dict):
-            for kk, vv in v.items(): an.append([f"{k}.{kk}", _num(vv)])
-        elif k != "exceptions": an.append([k, _num(v)])
-    an.insert_rows(1); an["A1"], an["B1"] = "item", "value"
-    _finish(an, {1: 34})
+    an.append(["item", "value", "unit", "source_file", "page", "status", "label"])
+    # 1. anchor data read from the offer documents (Prospectus, basis of allotment, anchor notice). A value the documents
+    #    did not give is shown as MISSING, never as 0.
+    anchor_fields = [f for f in fields if f.name.startswith("anchor_")]
+    for f in anchor_fields:
+        shown = "MISSING" if f.value is None and f.status.value == "missing" else \
+            "NOT APPLICABLE" if f.status.value == "not_applicable" else (_num(f.value) if f.value is not None else "N/A")
+        an.append([f.name, shown, f.unit, f.doc_id, f.page, f.status.value, Label.FACT.value])
+        if isinstance(shown, (int, float)):
+            an.cell(an.max_row, 2).number_format = FMT_SHARES if f.unit in ("shares", "count") else FMT_MONEY
+    if not anchor_fields:
+        an.append(["anchor data", "MISSING", None, None, None, "missing", Label.PENDING.value])
+    # 2. reconciliations of those extracted figures
+    FV = {f.name: f.value for f in fields if isinstance(f.value, Decimal)}
+    cats = [FV.get(f"anchor_alloc_{c}_shares") for c in ("fis_banks", "mf", "ic", "nbfc", "aif")]
+    if anchor_fields:
+        if None not in cats and FV.get("anchor_shares") is not None:
+            tot = sum(cats, Decimal(0))
+            an.append(["category allocations sum", _num(tot), "shares", None, None,
+                       "matches anchor_shares" if tot == FV["anchor_shares"] else f"DIFFERS from anchor_shares ({_num(FV['anchor_shares'])})",
+                       Label.CALC.value])
+        else:
+            an.append(["category allocations sum", "not calculated", None, None, None, "an allocation figure or anchor_shares is missing", Label.CALC.value])
+        if FV.get("anchor_shares") is not None and FV.get("qib_portion_shares"):
+            an.append(["anchor shares as % of QIB portion", _num(FV["anchor_shares"] / FV["qib_portion_shares"]), "ratio", None, None, "", Label.CALC.value])
+            an.cell(an.max_row, 2).number_format = FMT_PCT
+        else:
+            an.append(["anchor shares as % of QIB portion", "not calculated", None, None, None, "anchor_shares or qib_portion_shares missing", Label.CALC.value])
+    # 3. per-investor allocation analysis: only from a list entered by a reviewer (no document gives the investor list)
+    if anchor:
+        for k, v in anchor.items():
+            if isinstance(v, dict):
+                for kk, vv in v.items(): an.append([f"{k}.{kk}", _num(vv), None, None, None, "", Label.CALC.value])
+            elif k != "exceptions": an.append([k, _num(v), None, None, None, "", Label.CALC.value])
+        for note in anchor.get("exceptions", []):
+            an.append(["note", note, None, None, None, "", Label.CALC.value])
+    else:
+        an.append(["per-investor allocation analysis", "not calculated", None, None, None,
+                   "no per-investor allocation list supplied (none of the registered documents lists the anchor investors); "
+                   "enter it through the anchor input", Label.PENDING.value])
+    _finish(an, {1: 38, 2: 18, 6: 60})
     ex = wb.create_sheet("Exceptions"); ex.append(["category", "item", "severity", "detail", "status"])
     for r in exceptions: ex.append([r[h] for h in ("category", "item", "severity", "detail", "status")])
     _finish(ex, {4: 70})
@@ -192,6 +228,8 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
         dc.append([d.doc_id, d.file_name, d.doc_type, d.version or "not recorded", d.source_owner, d.confidentiality.value,
                    d.checksum, iso(d.ingested_at), iso(d.retrieved_at) or "n/a"])
     dc.append([])
+    for k, v in (version_info or {}).items():       # which frozen version this workbook belongs to
+        dc.append([k, v])
     dc.append(["workbook generated (UTC)", datetime.now(timezone.utc).isoformat(timespec="seconds")])
     _finish(dc, {7: 78})
     wb.save(str(path)); return out

@@ -93,8 +93,10 @@ def test_inputs_with_no_mapped_field_are_reported_missing_with_a_reason():
     ms = by(case_with(good()).metrics())
     m = ms["roe"]                                                       # net_worth is mapped, but its field was not extracted
     assert m.result is None and m.status == "not_calculated" and "net_worth <- net_worth_fy26" in m.status_reason and "field not extracted" in m.status_reason
-    r = ms["roce"]                                                      # capital_employed has no extracted field at all
-    assert r.result is None and "capital_employed" in r.status_reason and "no extracted field is mapped" in r.status_reason
+    r = ms["roce"]                                                      # EBIT and capital employed are built from extracted fields
+    assert r.result is None and "ebitda_fy26" in r.status_reason and "total_equity_fy26" in r.status_reason
+    from app.calc.provenance import node_status
+    assert "no extracted field is mapped" in node_status("roe", {})["reason"]       # an input with no mapping is reported as such
 
 
 def test_division_by_zero_is_not_calculated_with_that_reason():

@@ -92,13 +92,16 @@ class ReviewSession:
         return self._log(reviewer, "accept", name, f.value, f.value, role=role)
 
     def correct(self, name, new_value, reviewer: str, role: Role, reason: str,
-                citation: dict | None = None) -> AuditEvent:
-        """citation: {doc_id, page, excerpt?, verified?}. Required when the field had no source."""
+                citation: dict | None = None, require_citation: bool = False) -> AuditEvent:
+        """citation: {doc_id, page, excerpt?, verified?}. Required when the field had no source, and for every
+        correction when require_citation is set (the API always sets it: a changed value needs evidence)."""
         require(role, "correct"); self._visible(name, role)
         if not reason or not reason.strip():
             raise ReviewError("a reason is required for any correction")
         if citation is not None and (not citation.get("doc_id") or not citation.get("page")):
             raise ReviewError("citation needs both a document and a page")
+        if citation is None and require_citation:
+            raise ReviewError(f"a correction to {name} must cite its source: give the document and page the corrected value comes from")
         if citation is None and self.needs_citation(name):
             raise ReviewError(f"{name} has no source: cite a document and page for the corrected value")
         self._reopen_if_approved(reviewer, role)
@@ -194,11 +197,13 @@ class ReviewSession:
                             events=sum(1 for e in self.events if e.version == v)))
         return out
 
-    def approve(self, approver: str, role: Role, blockers: list[dict] | None = None) -> AuditEvent:
+    def approve(self, approver: str, role: Role, blockers: list[dict] | None = None, outputs_ready: bool = True) -> AuditEvent:
         require(role, "approve")
         open_hi = [b for b in (blockers or []) if b.get("status") == "open" and b.get("severity") in ("critical", "high")]
         if open_hi:
             raise ReviewError(f"{len(open_hi)} open critical/high exceptions block approval")
+        if not outputs_ready:             # what is approved must be what was exported
+            raise ReviewError(f"generate outputs for v{self.version} before approving: the exported Excel, Word and PDF must be the version being approved")
         if self.status == "approved":
             raise ReviewError(f"v{self.version} already approved")
         done = self.signoffs.setdefault(self.version, [])

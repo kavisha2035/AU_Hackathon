@@ -17,7 +17,7 @@ def build_report(fields: list[ExtractedField], conflicts: list[Conflict], reg: R
     for f in fields:
         if f.status == V.MISSING:
             rows.append(dict(category="missing_field", item=f.name, severity="critical" if f.critical else "non_critical",
-                             detail="not found; left empty", status="open"))
+                             detail="not found; left empty" + (f" ({f.excerpt})" if f.excerpt else ""), status="open"))
         elif f.status == V.LOW_CONFIDENCE:
             rows.append(dict(category="low_confidence", item=f.name, severity="medium",
                              detail=f"conf {f.confidence:.2f}; {f.doc_id} p{f.page}; " + (f"UNIT: {f.unit_note}" if f.unit_note and "confirm the unit" in f.unit_note else "check page image"), status="open"))

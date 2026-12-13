@@ -3,6 +3,7 @@ import { makeApi, authMode, login, logout } from "./api.js";
 import Setup from "./Setup.jsx";
 import Conflicts from "./Conflicts.jsx";
 import Versions from "./Versions.jsx";
+import Metrics from "./Metrics.jsx";
 import {
   HomeIcon, PlusSquareIcon, FolderIcon, FileCheckIcon, ShieldCheckIcon,
   HistoryIcon, SunIcon, MoonIcon, ArrowRightIcon, ChevronsLeftIcon, ChevronsRightIcon,
@@ -19,6 +20,8 @@ const STATUS = {
 };
 const CASE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const label = (s) => STATUS[s] || s;
+// Display only: very long decimals (e.g. 0.1551774269604097770313743541) are shown to 4 places; stored values are untouched.
+const shortNum = (s) => (s == null ? "—" : String(s).replace(/\d+\.\d{7,}/g, (m) => Number(m).toFixed(4)));
 
 // Auth gate: in secure mode the user must sign in; the role is whatever the server's user record says.
 export default function App() {
@@ -229,7 +232,7 @@ function Workspace({ session, onLogout }) {
     });
   }, [fields, search, statusFilter]);
 
-  const needsCite = !!sel?.needs_citation;
+  const needsCite = !!sel; // the API requires a cited document and page for every correction
   const unverified = !!sel && sel.status === "corrected" && sel.confidence < 0.5 && !sel.citation_ack;
   const val = (f) => (f.value === null || f.value === undefined ? "—" : String(f.value));
 
@@ -380,8 +383,8 @@ function Workspace({ session, onLogout }) {
           {session ? (
             <div className="sidebar-user">
               <div className="user-avatar" title={`${user} (${role})`}>{user.slice(0, 1)}</div>
-              <div className="user-meta">
-                <div className="user-name" aria-label="signed-in">{user}</div>
+              <div className="user-meta" aria-label="signed-in">
+                <div className="user-name">{user}</div>
                 <div className="user-role">{role}</div>
               </div>
               <button onClick={onLogout} style={{ padding: "5px 9px", fontSize: 12 }}>Sign out</button>
@@ -512,6 +515,7 @@ function Workspace({ session, onLogout }) {
             )}
 
         {tab === "fields" && (
+          <>
           <div className="grid split">
             <section className="scroll-panel">
               <h3>
@@ -581,6 +585,13 @@ function Workspace({ session, onLogout }) {
                     <span className="pill">{sel.period || "no period"}</span>
                     <span className="pill">{sel.unit || "no unit"}</span>
                   </div>
+                  {(sel.period_months || sel.source_unit || sel.unit_note) && (
+                    <p className="muted">
+                      {sel.period_months ? `Period: ${sel.period_months} months (${sel.period_basis === "header" ? "read from the column header" : "implied by the FY label"}). ` : ""}
+                      {sel.source_unit ? `Unit as printed: ${sel.source_unit}. ` : ""}
+                      {sel.unit_note || ""}
+                    </p>
+                  )}
                   {sel.candidates?.length > 0 && (
                     <p className="cands">
                       {sel.candidates.map((c) => `${c.source}: ${c.value}`).join("  ·  ")}
@@ -613,7 +624,7 @@ function Workspace({ session, onLogout }) {
                   </div>
                   {needsCite && (
                     <div style={{ marginTop: 8 }}>
-                      <span className="err" style={{ fontSize: 12, fontWeight: 600 }}>No source on record — citation required <span className="req">*</span></span>
+                      <span className="err" style={{ fontSize: 12, fontWeight: 600 }}>{sel?.needs_citation ? "No source on record — citation required" : "Cite the document and page supporting the new value"} <span className="req">*</span></span>
                       <div className="row cite" style={{ marginTop: 4 }}>
                         <select
                           aria-label="cited document"
@@ -658,6 +669,8 @@ function Workspace({ session, onLogout }) {
               )}
             </section>
           </div>
+          <Metrics api={api} caseId={caseId} tick={tick} />
+          </>
         )}
 
         {tab === "policy" && (
@@ -690,15 +703,24 @@ function Workspace({ session, onLogout }) {
               <button className="primary" disabled={!caseId} onClick={submitPolicy}>Run checks</button>
             </div>
             {policy?.blocked && <p className="err">Automated conclusion blocked: {policy.blocked}</p>}
+            {policy?.policy && (
+              <p className="muted">
+                Policy {policy.policy.policy_version || "version not set"} · rules verified {policy.policy.rules_verified}/{policy.policy.rules_total} ·
+                clauses resolved {policy.policy.clauses_resolved}/{policy.policy.rules_total}
+              </p>
+            )}
             {policy && (
               <table style={{ marginTop: 12 }}>
-                <thead><tr><th>Rule</th><th>Actual</th><th>Status</th></tr></thead>
+                <thead><tr><th>Rule</th><th>Clause</th><th>Threshold</th><th>Actual</th><th>Status</th><th>Note</th></tr></thead>
                 <tbody>
                   {policy.tests.map((t, i) => (
                     <tr key={i}>
                       <td>{t.rule_id}{t.scenario ? ` [${t.scenario}]` : ""}</td>
-                      <td>{t.actual ?? "—"}</td>
+                      <td>{t.clause || "—"}</td>
+                      <td>{t.threshold || "—"}</td>
+                      <td title={t.actual ?? ""}>{shortNum(t.actual)}</td>
                       <td><span className={"tag " + t.status}>{t.status}</span></td>
+                      <td className="muted">{t.note || ""}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -737,20 +759,21 @@ function Workspace({ session, onLogout }) {
                 </button>
               </div>
               <table>
-                <thead><tr><th>v</th><th>Action</th><th>Field</th><th>Before → After</th><th>By</th><th>Reason</th></tr></thead>
+                <thead><tr><th>v</th><th>Action</th><th>Field</th><th>Source</th><th>Before → After</th><th>By</th><th>Reason</th></tr></thead>
                 <tbody>
-                  {audit.slice().reverse().slice(0, 20).map((a, i) => (
+                  {audit.slice().reverse().slice(0, 50).map((a, i) => (
                     <tr key={i}>
                       <td>{a.version}</td>
                       <td>{a.action}</td>
                       <td>{a.field}</td>
+                      <td>{a.source_file ? `${a.source_file}${a.page_section ? ` p${a.page_section}` : ""}` : "—"}</td>
                       <td>{a.before} → {a.after}</td>
                       <td>{a.reviewer}</td>
                       <td>{a.rationale}</td>
                     </tr>
                   ))}
                   {audit.length === 0 && (
-                    <tr><td colSpan={6} className="muted">No audit events recorded yet.</td></tr>
+                    <tr><td colSpan={7} className="muted">No audit events recorded yet.</td></tr>
                   )}
                 </tbody>
               </table>

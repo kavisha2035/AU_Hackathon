@@ -64,8 +64,11 @@ def run(spec_path: Path, out: Path, manual_minutes=None, review_minutes=None, us
         if extractor is None or narrator is None:
             raise RuntimeError("--llm needs IPO_LLM=anthropic and ANTHROPIC_API_KEY (optionally IPO_LLM_BASE_URL)")
     spec = yaml.safe_load(spec_path.read_text(encoding="utf-8")); base = spec_path.parent
-    manual = manual_minutes if manual_minutes is not None else spec.get("manual_minutes")
-    review = review_minutes if review_minutes is not None else spec.get("review_minutes")
+    bl = spec.get("baseline") or {}
+    sourced = bool(bl.get("measured_by") and bl.get("measured_on"))       # a timing with no author/date is a placeholder
+    manual = manual_minutes if manual_minutes is not None else (bl.get("manual_minutes") if sourced else spec.get("manual_minutes"))
+    review = review_minutes if review_minutes is not None else (bl.get("review_minutes") if sourced else spec.get("review_minutes"))
+    unsourced = manual_minutes is None and review_minutes is None and not sourced and (manual is not None or review is not None)
     work = Path(tempfile.mkdtemp(prefix="ipobench_"))
     t0 = time.perf_counter()
     case = Case(spec.get("case_id", "bench"), spec.get("ipo_type", "mainboard"), work)
@@ -111,7 +114,7 @@ def run(spec_path: Path, out: Path, manual_minutes=None, review_minutes=None, us
         M.policy_coverage(tests, [s.name for s in case.scenarios], case.policy_blocked, leaks) if spec.get("policy_inputs")
         else M.Result("policy_compliance", None, None, "no policy_inputs/scenarios/exposure in spec: policy engine not exercised", []),
         M.output_completeness(secs, sample_ic_titles(spec.get("sample_ic_note"), base)),
-        M.productivity(manual, system_seconds, review),
+        M.productivity(manual, system_seconds, review, unsourced),
         M.usability_audit(flds),
     ]
     write_reports(results, out, spec_path.name, "with LLM" if use_llm else "no LLM (deterministic only)")

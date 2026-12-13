@@ -67,8 +67,10 @@ def _label_matches(label: str, aliases: list[str]) -> bool:
     return any(low.endswith(a[1:].lower()) if a.startswith("$") else a.lower() in low for a in aliases)
 
 
-def find_in_text_rows(pages: list[ParsedPage], aliases: list[str], period: str) -> list[dict]:
-    """First row per page whose label contains an alias, value taken from the column headed `period` (e.g. FY26)."""
+def find_in_text_rows(pages: list[ParsedPage], aliases: list[str], period: str, nil_ok: bool = False) -> list[dict]:
+    """First row per page whose label contains an alias, value taken from the column headed `period` (e.g. FY26).
+    A '-' cell is a printed nil. It is skipped unless the field says a dash means nil (nil_ok, for statement line items
+    that print '-' when there is nothing): then it is returned as 0 with nil=True so the reviewer sees why."""
     out = []
     want = period.strip().upper()
     for pg in pages:
@@ -89,6 +91,10 @@ def find_in_text_rows(pages: list[ParsedPage], aliases: list[str], period: str) 
                 continue                                    # cell count / header mismatch: abstain
             cell = cells[cols.index(want)]
             if cell in _NIL:
+                if nil_ok:
+                    out.append({"value": Decimal(0), "page": pg.page, "period_months": mons[cols.index(want)], "nil": True,
+                                "excerpt": f"{label[-90:]} | " + " | ".join(cells)})
+                    break
                 continue
             v = parse_number(cell)
             if v is not None:

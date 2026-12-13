@@ -1,6 +1,7 @@
 """IC note: sections from template config; every item labelled FACT / CALC / AI NARRATIVE with source+page.
 Recommendation is left for the human. Missing data marks N/A, never breaks other sections."""
 from __future__ import annotations
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -25,7 +26,8 @@ class Section:
     @property
     def populated(self) -> bool:
         # an item only counts if it carries data: ": N/A" (fact or calc) and "N/A for this IPO type" do not
-        return any(": N/A" not in i.text and "N/A for this IPO type" not in i.text for i in self.items) or bool(self.narrative)
+        return any(i.label != Label.PENDING and ": N/A" not in i.text and "N/A for this IPO type" not in i.text
+                   for i in self.items) or bool(self.narrative)
 
 
 def load_template(ipo_type: str, path="config/ic_note_template.yaml") -> dict:
@@ -70,8 +72,11 @@ def build_note(ipo_type: str, fields: list[ExtractedField], metrics: list[Calcul
             out.append(s); continue
         for n in spec["fields"]:
             f = F.get(n)
-            if f is None or f.value is None:
-                s.items.append(Item(Label.FACT, f"{n}: N/A"))
+            if f is not None and f.status.value == "not_applicable":      # the document says it does not apply: not a gap, not 0
+                s.items.append(Item(Label.FACT, f"{n}: NOT APPLICABLE (per the document)" + (": " + re.sub(r"^\S*\s", "", f.excerpt)[:140] if f.excerpt else ""),
+                                    f"{f.doc_id} p{f.page}" if f.doc_id else None))
+            elif f is None or f.value is None:
+                s.items.append(Item(Label.FACT, f"{n}: N/A (MISSING: not found in the source documents)" if f is not None else f"{n}: N/A"))
             else:
                 flag = "" if _trusted(f, accepted) else UNVERIFIED_TAG
                 if f.unit_note and "confirm the unit" in f.unit_note:
@@ -103,6 +108,8 @@ def build_note(ipo_type: str, fields: list[ExtractedField], metrics: list[Calcul
         ctx = context_for(spec["rhp_section"]) if (context_for and spec.get("rhp_section")) else None
         if llm and (avail or ctx):
             s.narrative, s.narrative_note = draft_section_ex(llm, spec["title"], avail, rec, ctx)
+        if spec.get("rhp_section") and not s.narrative:      # no AI draft: say so, leave it to the reviewer
+            s.items.append(Item(Label.PENDING, f"{spec['title']} narrative: {HUMAN} (no AI draft; source section: RHP '{spec['rhp_section']}')"))
         out.append(s)
     return out
 
@@ -129,16 +136,21 @@ def write_docx(sections: list[Section], path, title="IC Note (DRAFT)") -> None:
 
 
 def write_pdf(sections: list[Section], path, title="IC Note (DRAFT)") -> None:
-    """Simple PDF via PyMuPDF (no Word/LibreOffice dependency)."""
-    import fitz
-    lines = [title, LEGEND, ""]
+    """Simple PDF via PyMuPDF (no Word/LibreOffice dependency). Lines are wrapped and paginated so nothing is cut off."""
+    import fitz, textwrap
+    raw = [title, LEGEND, ""]
     tag = TAGS
     for s in sections:
-        lines += [s.title.upper()] + [f"[{tag[i.label]}] {i.text}" + (f" (src: {i.source})" if i.source else "") for i in s.items]
-        if s.narrative: lines.append(f"[AI] {s.narrative}")
-        lines.append("")
-    doc = fitz.open(); per = 48
+        raw += [s.title.upper()] + [f"[{tag[i.label]}] {i.text}" + (f" (src: {i.source})" if i.source else "") for i in s.items]
+        if s.narrative: raw.append(f"[AI] {s.narrative}")
+        raw.append("")
+    lines = []
+    for l in raw:
+        lines += textwrap.wrap(l, 105, subsequent_indent="    ") or [""]
+    doc = fitz.open(); per = 62
     for k in range(0, len(lines), per):
         pg = doc.new_page()
-        pg.insert_textbox(fitz.Rect(40, 40, 555, 800), "\n".join(lines[k:k + per]), fontsize=9)
+        left = pg.insert_textbox(fitz.Rect(40, 40, 555, 810), "\n".join(lines[k:k + per]), fontsize=9)
+        if left < 0:
+            raise RuntimeError("IC note PDF page overflowed; text would have been cut off")
     doc.save(str(path)); doc.close()
