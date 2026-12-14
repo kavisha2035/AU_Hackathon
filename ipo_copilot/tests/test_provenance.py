@@ -91,7 +91,7 @@ def test_missing_beats_unverified_but_still_lists_the_unverified_input():
 
 def test_inputs_with_no_mapped_field_are_reported_missing_with_a_reason():
     ms = by(case_with(good()).metrics())
-    m = ms["roe"]                                                       # net_worth is mapped, but its field was not extracted
+    m = ms["debt_to_equity"]                                            # net_worth is mapped, but its field was not extracted
     assert m.result is None and m.status == "not_calculated" and "net_worth <- net_worth_fy26" in m.status_reason and "field not extracted" in m.status_reason
     r = ms["roce"]                                                      # EBIT and capital employed are built from extracted fields
     assert r.result is None and "ebitda_fy26" in r.status_reason and "total_equity_fy26" in r.status_reason

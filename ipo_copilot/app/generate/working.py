@@ -10,7 +10,7 @@ from app.core.models import ComplianceTest, Document, ExtractedField, Label
 
 FMT_MONEY, FMT_SHARES, FMT_PCT, FMT_X, FMT_CONF, FMT_INR = '#,##0.00', '#,##0', '0.00%', '0.00"x"', '0.00', '#,##0.00'
 PCT_METRICS = {"ebitda_margin", "pat_margin", "revenue_growth", "pat_growth", "roe", "roce"}
-MULT_METRICS = {"debt_to_equity", "pe", "price_to_book", "ev_to_ebitda", "ev_to_sales"}
+MULT_METRICS = {"debt_to_equity", "pe", "price_to_book", "ev_to_ebitda", "ev_to_sales", "mcap_to_sales", "pe_lower_band"}
 
 
 def _unit_fmt(unit) -> str:
@@ -31,15 +31,15 @@ def _finish(ws, widths: dict[int, float] | None = None, wrap: tuple[int, ...] = 
         ws.column_dimensions[letter].width = (widths or {}).get(i, min(max(10, longest + 2), 60))
 
 INPUTS = ["revenue", "ebitda", "pat", "total_debt", "net_worth", "ebit", "capital_employed", "shares", "price",
-          "prev_revenue", "prev_pat", "cash"]
+          "prev_revenue", "prev_pat", "cash", "total_income", "ronw_pct", "price_lo"]
 # name, input keys that must be present, denominator template (None = no division), numerator/expression template
 RATIOS = [
     ("ebitda_margin", ["ebitda", "revenue"], "{revenue}", "{ebitda}/{revenue}"),
-    ("pat_margin", ["pat", "revenue"], "{revenue}", "{pat}/{revenue}"),
+    ("pat_margin", ["pat", "total_income"], "{total_income}", "{pat}/{total_income}"),
     ("revenue_growth", ["revenue", "prev_revenue"], "{prev_revenue}", "({revenue}-{prev_revenue})/{prev_revenue}"),
     ("pat_growth", ["pat", "prev_pat"], "{prev_pat}", "({pat}-{prev_pat})/{prev_pat}"),
     ("debt_to_equity", ["total_debt", "net_worth"], "{net_worth}", "{total_debt}/{net_worth}"),
-    ("roe", ["pat", "net_worth"], "{net_worth}", "{pat}/{net_worth}"),
+    ("roe", ["ronw_pct"], None, "{ronw_pct}/100"),
     ("roce", ["ebit", "capital_employed"], "{capital_employed}", "{ebit}/{capital_employed}"),
     ("eps", ["pat", "shares"], "{shares}", "{pat}/{shares}"),
     ("post_issue_mcap", ["price", "shares"], None, "{price}*{shares}"),
@@ -49,7 +49,11 @@ RATIOS = [
      "({price}*{shares}+{total_debt}-{cash})/{ebitda}"),
     ("ev_to_sales", ["price", "shares", "total_debt", "cash", "revenue"], "{revenue}",
      "({price}*{shares}+{total_debt}-{cash})/{revenue}"),
+    ("mcap_to_sales", ["price", "shares", "revenue"], "{revenue}", "({price}*{shares})/{revenue}"),
+    ("pe_lower_band", ["price_lo", "shares", "pat"], "{pat}", "({price_lo}*{shares})/{pat}"),
 ]
+PB_NOTE = ("RHP net worth basis. The sample IC working shows 2.65x = market cap / (610.84 + 852.09 + 50.88 cr), which adds the offer-for-sale "
+           "proceeds to net worth although the company receives none")
 
 
 def ratio_formula(req: list[str], den: str | None, expr: str, cell: dict[str, str]) -> str:
@@ -116,7 +120,7 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
         fs.cell(r, 3, Label.CALC.value); out[name] = f"Financials!B{r}"
         if trust is not None:
             n = T_nd.get(name, {})
-            fs.cell(r, 4, _show(n.get("status", "not assessed"))); fs.cell(r, 5, n.get("reason") or None)
+            fs.cell(r, 4, _show(n.get("status", "not assessed"))); fs.cell(r, 5, n.get("reason") or (PB_NOTE if name == "price_to_book" else None))
         fs.cell(r, 2).number_format = FMT_PCT if name in PCT_METRICS else FMT_X if name in MULT_METRICS else FMT_MONEY
     _finish(fs, {1: 22, 2: 44, 3: 10, 4: 16, 5: 90, 6: 30, 7: 14, 8: 16})
     if trust is not None and trust.get("lineage"):          # every calculation -> every input -> source document and page
@@ -187,6 +191,15 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
         an.append(["anchor data", "MISSING", None, None, None, "missing", Label.PENDING.value])
     # 2. reconciliations of those extracted figures
     FV = {f.name: f.value for f in fields if isinstance(f.value, Decimal)}
+    ofs, emp = FV.get("offer_for_sale_shares"), FV.get("employee_reservation_shares")
+    if ofs is not None and emp is not None:                      # offer structure implied by the SEBI category split, compared with the documents
+        net = ofs - emp
+        an.append(["net offer (OFS - employee reservation)", _num(net), "shares", None, None, "", Label.CALC.value])
+        for nm, pct, key in (("QIB (incl. anchor)", 50, None), ("NII", 15, "nii_portion_shares"), ("retail", 35, "retail_portion_shares")):
+            exp = net * pct / 100; doc = FV.get(key) if key else (FV["qib_portion_excl_anchor_shares"] + FV["anchor_shares"]
+                  if FV.get("qib_portion_excl_anchor_shares") is not None and FV.get("anchor_shares") is not None else None)
+            note = "not compared: document figure missing" if doc is None else ("within 1 share of the document" if abs(exp - doc) <= 1 else f"DIFFERS from the document ({_num(doc)})")
+            an.append([f"{nm} {pct}% of net offer", _num(exp), "shares", None, None, note, Label.CALC.value])
     cats = [FV.get(f"anchor_alloc_{c}_shares") for c in ("fis_banks", "mf", "ic", "nbfc", "aif")]
     if anchor_fields:
         if None not in cats and FV.get("anchor_shares") is not None:

@@ -1,6 +1,6 @@
 """Orchestrates steps 1-6 for one case (one IPO)."""
 from __future__ import annotations
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path
 from app.audit.review import ReviewError, ReviewSession
@@ -59,8 +59,10 @@ class Case:
     version_outputs: dict[int, dict[str, Path]] = field(default_factory=dict)   # every version's files, kept
     ocr_notes: list[str] = field(default_factory=list)    # pages that needed OCR and could not be read
     doc_notes: list[str] = field(default_factory=list)    # registered documents a structured reader could not use (shown as exceptions)
+    inputs: dict = field(default_factory=dict)            # reviewer inputs: tech_led, rbi_defaulter, bank (cr), grey_market_premium, days_blocked, as_of_date
     anchor_source: str | None = None                      # doc_id the anchor allocation list was read from (None = entered by a person)
     anchor_checks: list[str] = field(default_factory=list)  # the anchor letter's own reconciliation (empty = rows add up to its totals)
+    rhp_extras: dict = field(default_factory=dict)        # RHP heading lines / BRLMs / objects / peer table (app.extract.rhp_tables)
     exposure_stated: dict = field(default_factory=dict)   # percentages/amount stated on the exposure slide (CONFIDENTIAL; not masked by field)
 
     def __post_init__(self):
@@ -117,6 +119,11 @@ class Case:
         for d in self.registry.docs.values():
             try:
                 path = self.registry.path_of(d.doc_id)
+                if d.doc_type == "rhp" and path.suffix.lower() == ".pdf":
+                    from app.extract.rhp_tables import read_rhp_extras
+                    self.rhp_extras = read_rhp_extras(path)
+                    if not self.rhp_extras.get("peers"):
+                        self.doc_notes.append(f"{d.doc_id}: peer comparison table not found or not readable")
                 if d.doc_type == "anchor_letter":
                     L = parse_letter(read_pages(path))
                     self.anchor_checks = L.problems
@@ -142,6 +149,22 @@ class Case:
             except Exception as e:                                     # noqa: BLE001 - reported to the reviewer, never swallowed
                 self.doc_notes.append(f"{d.doc_id} ({d.doc_type}): could not be read: {type(e).__name__}: {e}")
 
+    def as_of(self) -> datetime:
+        """Date the case is assessed on, for stale-data checks (reviewer input; default 17 Oct 2026, end of day)."""
+        d = self.inputs.get("as_of_date") or "2026-10-17"
+        d = d if hasattr(d, "year") else datetime.fromisoformat(str(d)).date()
+        return datetime(d.year, d.month, d.day, 23, 59, tzinfo=timezone.utc)
+
+    def effective_exposure(self) -> Exposure:
+        """The entered/read exposure; a missing capital-market limit is derived only from the internal % stated on the exposure slide
+        and a bank net worth a reviewer entered (nothing is assumed)."""
+        e = replace(self.exposure)
+        pct = next((r.get("internal_limit_pct") for r in self.exposure_stated.get("rows", []) if r.get("internal_limit_pct") is not None), None)
+        nw = (self.inputs.get("bank") or {}).get("net_worth_cr")
+        if e.capmkt_limit is None and pct is not None and nw is not None:
+            e.capmkt_limit = Decimal(str(nw)) * Decimal(pct) / 100 * Decimal(10) ** 7
+        return e
+
     def effective_fields(self) -> list[ExtractedField]:
         return [self.session.effective(f.name) for f in self.fields]
 
@@ -153,11 +176,13 @@ class Case:
     def run_policy(self) -> list[ComplianceTest]:
         inp = IPOInputs(price_lo=self._val("price_band_lower"), price_hi=self._val("price_band_upper"),
                         post_issue_shares=self._val("post_issue_shares"),
-                        public_shares=self._val("public_shareholding_post_issue"),
+                        public_shares=self._val("public_shareholding_post_issue"), lot=self._val("bid_lot_size"),
+                        ofs_shares=self._val("offer_for_sale_shares"), tech_led=bool(self.inputs.get("tech_led")),
+                        rbi=self.inputs.get("rbi_defaulter"),
                         pats=[self._val(f"restated_pat_fy{y}") for y in (24, 25, 26)], ratings=self.ratings)
         pol = next((d for d in self.registry.docs.values() if d.doc_type == "policy_extract"), None)
         cfg = load_rules()
-        self.tests, self.policy_blocked = run_all(inp, self.scenarios, self.exposure, cfg, pol.checksum if pol else None)
+        self.tests, self.policy_blocked = run_all(inp, self.scenarios, self.effective_exposure(), cfg, pol.checksum if pol else None)
         self.policy_info = policy_info(cfg, pol.checksum if pol else None)
         if self.session is not None:          # no review session until extraction has run
             i = self.policy_info
@@ -221,7 +246,7 @@ class Case:
     def exceptions(self, role: Role | None = None) -> list[dict]:
         tests = self.tests if role is None else self.tests_for(role)
         mets = self.metrics()
-        rows = build_report(self.effective_fields(), self.conflicts, self.registry, mets, tests)
+        rows = build_report(self.effective_fields(), self.conflicts, self.registry, mets, tests, now=self.as_of())
         for m in mets:          # a number computed from an unverified input is reported, not just flagged in the note
             if m.status == "unverified":
                 rows.append(dict(category="unverified_calculation", item=m.metric, severity="medium",
@@ -274,6 +299,10 @@ class Case:
                 qib = fv["qib_portion_excl_anchor_shares"] + fv["anchor_shares"]
         anchor = analyse(self.anchor_allocs, qib) if self.anchor_allocs else None
         if anchor:
+            lk = {f.name: f.value for f in flds if isinstance(f.value, Decimal)}
+            if anchor.get("lockin_90d_pct") is None and lk.get("anchor_lockin_90d_pct") is not None and lk.get("anchor_lockin_30d_pct") is not None:
+                anchor["lockin_90d_pct"], anchor["lockin_30d_pct"] = lk["anchor_lockin_90d_pct"], lk["anchor_lockin_30d_pct"]   # both RHP clauses
+                anchor["exceptions"] = [e for e in anchor["exceptions"] if "lock-in" not in e]
             anchor["source"] = self.anchor_source and f"{self.anchor_source} (anchor letter; rows reconcile to the letter's totals)"
             anchor["investors"] = [dict(investor=a.investor, category=a.category, shares=a.shares, amount=a.amount) for a in self.anchor_allocs]
         out = self.root / f"v{v}"
@@ -283,7 +312,7 @@ class Case:
         sha = self.session._meta()[v]["sha256"]
         vinfo = {"version": f"v{v}", "snapshot sha256": sha, "status when generated": self.session.status}
         fin = self.fin_inputs()
-        e = self.exposure
+        e = self.effective_exposure()
         limits = {"issuer": (e.issuer_existing, e.issuer_limit), "annual_ipo": (e.annual_ipo_existing, e.annual_ipo_limit),
                   "capmkt": (e.capmkt_existing, e.capmkt_limit)}
         write_working(out / "IPO_Working.xlsx", flds, fin, [(s.name, s.amount) for s in self.scenarios],
@@ -291,7 +320,7 @@ class Case:
                       documents=list(self.registry.docs.values()),
                       trust=self._trust_view(mets), version_info=vinfo)
         secs = build_note(self.ipo_type, flds, mets, self.tests, anchor, llm, context_for=self.context_for,
-                         accepted=set(self.session.accepted))
+                         accepted=set(self.session.accepted), extras=self.rhp_extras, exposure=self.exposure_stated)
         who = f"ai:{getattr(llm, 'model', type(llm).__name__)}"
         for sec in secs:                      # every AI draft (accepted or rejected) is auditable
             if sec.narrative_note:

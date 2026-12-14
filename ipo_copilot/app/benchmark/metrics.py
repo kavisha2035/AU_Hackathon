@@ -100,12 +100,14 @@ def reference_metrics(v: dict[str, Decimal | None]) -> dict[str, Fraction | None
     ev = None if mcap is None or g("total_debt") is None or g("cash") is None else mcap + g("total_debt") - g("cash")
     growth = lambda c, p: None if c is None or p is None or p <= 0 else (c - p) / p
     return {
-        "ebitda_margin": div(g("ebitda"), g("revenue")), "pat_margin": div(g("pat"), g("revenue")),
+        "ebitda_margin": div(g("ebitda"), g("revenue")), "pat_margin": div(g("pat"), g("total_income")),
         "revenue_growth": growth(g("revenue"), g("prev_revenue")), "pat_growth": growth(g("pat"), g("prev_pat")),
-        "debt_to_equity": div(g("total_debt"), g("net_worth")), "roe": div(g("pat"), g("net_worth")),
+        "debt_to_equity": div(g("total_debt"), g("net_worth")), "roe": div(g("ronw_pct"), None if g("ronw_pct") is None else Fraction(100)),
         "roce": div(g("ebit"), g("capital_employed")), "eps": div(g("pat"), g("shares")),
         "pe": div(mcap, g("pat")), "price_to_book": div(mcap, g("net_worth")),
         "ev_to_ebitda": div(ev, g("ebitda")), "ev_to_sales": div(ev, g("revenue")),
+        "mcap_to_sales": div(mcap, g("revenue")),
+        "pe_lower_band": div(None if g("price_lo") is None or g("shares") is None else g("price_lo") * g("shares"), g("pat")),
     }
 
 

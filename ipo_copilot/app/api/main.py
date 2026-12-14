@@ -2,7 +2,7 @@
 from __future__ import annotations
 import re, tempfile, threading, time
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile, File, Form
@@ -342,14 +342,14 @@ def comment(case_id: str, name: str, text: str | None = None, body: CommentBody 
 
 
 class Scen(BaseModel):
-    name: str; amount: Decimal | None
+    name: str; amount: Decimal | None; multiple: Decimal | None = None
 
 
 @app.put("/cases/{case_id}/scenarios")
 def scenarios(case_id: str, body: list[Scen], u: User = Depends(user)):
     from app.core.access import require
     require(u.role, "enter_scenario")
-    case(case_id).scenarios = [Scenario(s.name, s.amount) for s in body]
+    case(case_id).scenarios = [Scenario(s.name, s.amount, s.multiple) for s in body]
     return body
 
 
@@ -587,6 +587,54 @@ def set_exposure(case_id: str, body: ExposureIn, u: User = Depends(user)):
     c.session and c.session.record_event(AuditEvent(actor=u.name, role=u.role.value, action="enter_exposure",
         timestamp=datetime.now(timezone.utc), reason=f"{sum(v is not None for v in vals.values())} exposure figures entered"))
     return {"entered": sum(v is not None for v in vals.values())}
+
+
+class RbiIn(BaseModel):
+    status: str; note: str = ""
+
+
+class BankIn(BaseModel):
+    paidup_capital_reserves_cr: Decimal | None = None; net_worth_cr: Decimal | None = None; capital_funds_cr: Decimal | None = None
+
+
+class GmpIn(BaseModel):
+    value: Decimal; source: str; as_of: datetime        # unofficial indicator: always shown with source, time and a non-reliance caveat
+
+
+class InputsIn(BaseModel):
+    tech_led: bool | None = None; rbi_defaulter: RbiIn | None = None; bank: BankIn | None = None
+    grey_market_premium: GmpIn | None = None; days_blocked: int | None = None; as_of_date: date | None = None
+
+
+@app.put("/cases/{case_id}/inputs")
+def set_inputs(case_id: str, body: InputsIn, u: User = Depends(user)):
+    """Reviewer inputs that no document carries. Only the fields sent are changed; each change is audit-logged."""
+    from app.core.access import require
+    require(u.role, "enter_scenario")
+    c = case(case_id); new = body.model_dump(exclude_unset=True, mode="python")
+    if body.rbi_defaulter and body.rbi_defaulter.status not in ("pass", "fail"):
+        raise HTTPException(400, "rbi_defaulter.status must be pass or fail")
+    if (b := new.get("bank")) and any(v is not None and v < 0 for v in b.values()):
+        raise HTTPException(400, "bank figures cannot be negative")
+    if new.get("days_blocked") is not None and new["days_blocked"] < 0:
+        raise HTTPException(400, "days_blocked cannot be negative")
+    if new.get("as_of_date"):
+        new["as_of_date"] = new["as_of_date"].isoformat()          # stored as text
+    c.inputs.update({k: v for k, v in new.items() if v is not None})
+    c.session and c.session.record_event(AuditEvent(actor=u.name, role=u.role.value, action="enter_inputs",
+        timestamp=datetime.now(timezone.utc), reason="reviewer inputs: " + ", ".join(sorted(new))))
+    return {"entered": sorted(new)}
+
+
+@app.get("/cases/{case_id}/inputs")
+def get_inputs(case_id: str, u: User = Depends(user)):
+    from app.core.access import can_view
+    from app.core.models import Confidentiality as C
+    c = case(case_id)
+    ins = dict(c.inputs)
+    if not can_view(u.role, C.CONFIDENTIAL):
+        ins.pop("bank", None)               # bank net worth / capital funds are internal figures
+    return {"inputs": ins, "exposure_read_from_document": bool(c.exposure_stated)}
 
 
 class RatingIn(BaseModel):

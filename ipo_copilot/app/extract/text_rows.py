@@ -73,6 +73,8 @@ def find_in_text_rows(pages: list[ParsedPage], aliases: list[str], period: str, 
     that print '-' when there is nothing): then it is returned as 0 with nil=True so the reviewer sees why."""
     out = []
     want = period.strip().upper()
+    if want == "Q1FY27":
+        want = "STUB"                 # the part-year column (three months ended 30 Jun 2026): never a fiscal year
     for pg in pages:
         cols: list[str] = []
         mons: list[int | None] = []

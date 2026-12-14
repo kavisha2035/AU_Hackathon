@@ -38,9 +38,11 @@ def _json_obj(txt: str):
 
 class AnthropicLLM:
     """Real client. Point base_url at a private/no-retention endpoint in production."""
-    def __init__(self, model: str = "claude-sonnet-5-5", **client_kwargs):
-        import anthropic
-        self.client = anthropic.Anthropic(**client_kwargs); self.model = model
+    def __init__(self, model: str = "claude-sonnet-5-5", client=None, **client_kwargs):
+        if client is None:
+            import anthropic
+            client = anthropic.Anthropic(**client_kwargs)
+        self.client = client; self.model = model
 
     def extract(self, field, description, pages):
         body = "\n".join(f"=== PAGE {n} ===\n{t}" for n, t in pages.items())

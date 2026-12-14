@@ -9,7 +9,7 @@ from app.policy.runner import Exposure, IPOInputs, Scenario, load_rules, run_all
 
 def test_financials():
     m = {x.metric: x for x in standard_pack({"revenue": D(200), "pat": D(30), "net_worth": D(300), "shares": D(10),
-                                             "price": D(100), "prev_revenue": D(100), "prev_pat": D(0)}, "FY26")}
+                                             "price": D(100), "prev_revenue": D(100), "prev_pat": D(0), "total_income": D(200)}, "FY26")}
     assert m["pat_margin"].result == D("0.15") and m["revenue_growth"].result == D(1)
     assert m["pat_growth"].exception == "division by zero"
     assert m["pe"].result == D(1000) / D(30)
@@ -30,7 +30,9 @@ def test_anchor():
 def test_rating():
     assert evaluate([Rating("BBB-", "stable", "issuer")])[0] == S.PASS
     assert evaluate([Rating("BBB-", "negative", "issuer")])[0] == S.FAIL
-    assert evaluate([Rating("A", "stable", "facility")])[0] == S.MANUAL_REVIEW
+    st, _, why = evaluate([Rating("BBB+", "stable", "facility")])
+    assert st == S.CONDITIONAL and "accepts" in why                       # facility rating: pass only if a reviewer accepts it as the issuer rating
+    assert evaluate([Rating("BB", "stable", "facility")])[0] == S.MANUAL_REVIEW
     assert evaluate([])[0] == S.MANUAL_REVIEW
     assert evaluate([Rating("AA", "stable", "issuer"), Rating("BB", "stable", "issuer")])[0] == S.MANUAL_REVIEW
 
@@ -49,7 +51,8 @@ def test_run_locked_results():
     cfg = load_rules(); cfg["policy_checksum"] = "sha256:abc"
     for r in cfg["rules"]: r["verified"] = True; r["clause"] = "SYNTHETIC-TEST"
     exp = Exposure(D(0), D(0), D(0), D(45) * D("1e7"), D("1e9"), D("1e9"), D("1e9"))
-    t, why = run_all(_inputs(), [Scenario("A", D(4) * D("1e7")), Scenario("B", D(10) * D("1e7")), Scenario("C", None)],
+    inp = _inputs(); inp.lot = D(21)
+    t, why = run_all(inp, [Scenario("A", D(4) * D("1e7"), D(25)), Scenario("B", D(10) * D("1e7"), D(1)), Scenario("C", None)],
                      exp, cfg, "sha256:abc")
     assert why is None
     g = {(x.rule_id, x.scenario): x.status for x in t}

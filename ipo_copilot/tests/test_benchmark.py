@@ -12,7 +12,8 @@ from app.policy.runner import Exposure, IPOInputs, Scenario, load_rules, run_all
 from app.benchmark.run import unlocked
 
 FIN = {"revenue": D(500), "ebitda": D(120), "pat": D(60), "total_debt": D(40), "net_worth": D(400), "ebit": D(100),
-       "capital_employed": D(440), "shares": D(50), "price": D(700), "prev_revenue": D(400), "prev_pat": D(50), "cash": D(30)}
+       "capital_employed": D(440), "shares": D(50), "price": D(700), "prev_revenue": D(400), "prev_pat": D(50), "cash": D(30),
+       "total_income": D(500), "ronw_pct": D(15), "price_lo": D(650)}
 
 
 def fld(n, v, page=1, status=V.VERIFIED):

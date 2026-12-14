@@ -36,8 +36,7 @@ class Registry:
         path = Path(path)
         if doc_type not in DOC_TYPES:
             raise ValueError(f"unknown doc_type {doc_type}")
-        if doc_type in SNAPSHOT_TYPES and retrieved_at is None:
-            raise ValueError("market snapshots require retrieved_at")
+        # retrieved_at is optional: a snapshot with no stated retrieval time is reported as an exception, not rejected
         checksum = sha256_file(path)
         for d in self.docs.values():  # idempotent on identical content + type
             if d.checksum == checksum and d.doc_type == doc_type:

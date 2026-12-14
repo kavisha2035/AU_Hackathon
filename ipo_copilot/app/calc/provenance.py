@@ -32,9 +32,10 @@ INPUT_SOURCES: dict[str, list[str]] = {
     "capital_employed": ["total_equity_fy26", "-intangible_assets_fy26", "-capital_work_in_progress_fy26",
                          "long_term_borrowings_fy26", "short_term_borrowings_fy26", "deferred_tax_liabilities_net_fy26"],
     "shares": ["post_issue_shares"], "price": ["price_band_upper"],
+    "total_income": ["total_income_fy26"], "ronw_pct": ["return_on_net_worth_pct_fy26"], "price_lo": ["price_band_lower"],
 }
 # inputs that are flows over a period (their length matters); shares, price and balance-sheet items are point values
-FLOW_INPUTS = {"revenue", "prev_revenue", "ebitda", "pat", "prev_pat", "ebit"}
+FLOW_INPUTS = {"revenue", "prev_revenue", "ebitda", "pat", "prev_pat", "ebit", "total_income", "ronw_pct"}
 
 
 def _names(v) -> list[str]:
@@ -45,15 +46,16 @@ def _sign(n: str) -> tuple[int, str]:
     return (-1, n[1:]) if n.startswith("-") else (1, n)
 
 DEPS: dict[str, list[str]] = {
-    "ebitda_margin": ["ebitda", "revenue"], "pat_margin": ["pat", "revenue"],
+    "ebitda_margin": ["ebitda", "revenue"], "pat_margin": ["pat", "total_income"],
     "revenue_growth": ["revenue", "prev_revenue"], "pat_growth": ["pat", "prev_pat"],
-    "debt_to_equity": ["total_debt", "net_worth"], "roe": ["pat", "net_worth"], "roce": ["ebit", "capital_employed"],
+    "debt_to_equity": ["total_debt", "net_worth"], "roe": ["ronw_pct"], "roce": ["ebit", "capital_employed"],
     "eps": ["pat", "shares"],
     "post_issue_mcap": ["price", "shares"],
     "pe": ["post_issue_mcap", "eps"],               # P/E = price / EPS = mcap / pat (same inputs, so same trust)
     "price_to_book": ["post_issue_mcap", "net_worth"],
     "ev": ["post_issue_mcap", "total_debt", "cash"],
     "ev_to_ebitda": ["ev", "ebitda"], "ev_to_sales": ["ev", "revenue"],
+    "mcap_to_sales": ["post_issue_mcap", "revenue"], "pe_lower_band": ["price_lo", "shares", "pat"],
 }
 
 

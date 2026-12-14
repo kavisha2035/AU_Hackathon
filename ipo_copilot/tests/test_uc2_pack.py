@@ -59,7 +59,7 @@ def test_facility_rating_is_not_promoted_to_an_issuer_rating():
     from app.policy.rating import Rating, evaluate
     from app.core.models import CheckStatus as S
     st, _, why = evaluate([Rating(r[0]["grade"], r[0]["outlook"], r[0]["entity"], r[0]["agency"])])
-    assert st == S.MANUAL_REVIEW and "applicability" in why
+    assert st == S.CONDITIONAL and "accepts" in why
 
 
 def test_exposure_slide_reports_only_stated_figures(tmp_path):

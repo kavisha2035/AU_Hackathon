@@ -4,10 +4,22 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 from app.core.models import CalculatedMetric, CheckStatus, ComplianceTest, ExtractedField, ValidationStatus as V
-from app.ingest.registry import Registry
+from app.ingest.registry import Registry, SNAPSHOT_TYPES
 from app.validate.conflicts import Conflict
 
 HEAD = ["category", "item", "severity", "detail", "status"]
+
+
+_NEEDS: dict[str, str] = {}
+
+
+def _needs(name: str) -> str:
+    """Document type(s) that can supply a field, from the catalogue: used to group missing fields by what is needed."""
+    if not _NEEDS:
+        from app.extract.extractor import load_fields
+        for s in load_fields():
+            _NEEDS[s["name"]] = " or ".join(dict.fromkeys((["rhp"] if s.get("rhp_section") else []) + list(s.get("sources", {})))) or "reviewer input"
+    return _NEEDS.get(name, "reviewer input")
 
 
 def build_report(fields: list[ExtractedField], conflicts: list[Conflict], reg: Registry | None,
@@ -15,9 +27,12 @@ def build_report(fields: list[ExtractedField], conflicts: list[Conflict], reg: R
                  now: datetime | None = None, max_age_h: float = 24) -> list[dict]:
     rows = []
     for f in fields:
-        if f.status == V.MISSING:
+        if f.status == V.MISSING and "(nil)" in (f.excerpt or ""):
+            rows.append(dict(category="nil_in_source", item=f.name, severity="critical" if f.critical else "non_critical",
+                             detail="the source prints a nil ('-'), not stored as 0; a reviewer may enter 0 citing the page. " + f.excerpt, status="open"))
+        elif f.status == V.MISSING:
             rows.append(dict(category="missing_field", item=f.name, severity="critical" if f.critical else "non_critical",
-                             detail="not found; left empty" + (f" ({f.excerpt})" if f.excerpt else ""), status="open"))
+                             detail=f"needs: {_needs(f.name)}. not found; left empty" + (f" ({f.excerpt})" if f.excerpt else ""), status="open"))
         elif f.status == V.LOW_CONFIDENCE:
             rows.append(dict(category="low_confidence", item=f.name, severity="medium",
                              detail=f"conf {f.confidence:.2f}; {f.doc_id} p{f.page}; " + (f"UNIT: {f.unit_note}" if f.unit_note and "confirm the unit" in f.unit_note else "check page image"), status="open"))
@@ -39,7 +54,10 @@ def build_report(fields: list[ExtractedField], conflicts: list[Conflict], reg: R
                          if c.resolved else "open"))
     if reg:
         for d in reg.docs.values():
-            if d.retrieved_at and reg.stale(d.doc_id, now, max_age_h):
+            if d.doc_type in SNAPSHOT_TYPES and d.retrieved_at is None:
+                rows.append(dict(category="stale_market_data", item=d.file_name, severity="medium",
+                                 detail="retrieval time not stated: freshness cannot be checked", status="open"))
+            elif d.retrieved_at and reg.stale(d.doc_id, now, max_age_h):
                 rows.append(dict(category="stale_market_data", item=d.file_name, severity="medium",
                                  detail=f"retrieved {d.retrieved_at:%Y-%m-%d %H:%M}, older than {max_age_h}h", status="open"))
     for m in metrics:
@@ -52,6 +70,8 @@ def build_report(fields: list[ExtractedField], conflicts: list[Conflict], reg: R
                              item=f"{t.rule_id}{' [' + t.scenario + ']' if t.scenario else ''}",
                              severity="high" if t.status == CheckStatus.FAIL else "medium",
                              detail=f"{t.status.value}: actual={t.actual} vs {t.threshold}. {t.note}", status="open"))
+    order = {c: i for i, c in enumerate(dict.fromkeys(r["category"] for r in rows))}
+    rows.sort(key=lambda r: (order[r["category"]], r["detail"].split(".")[0] if r["category"] == "missing_field" else ""))   # missing fields grouped by needed document
     return rows
 
 

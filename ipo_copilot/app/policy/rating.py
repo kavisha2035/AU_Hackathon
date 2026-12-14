@@ -29,6 +29,10 @@ def applicable(ratings: list[Rating]) -> tuple[Rating | None, str]:
 def evaluate(ratings: list[Rating], min_grade="BBB-", outlook="stable") -> tuple[S, str | None, str]:
     r, why = applicable(ratings)
     if r is None:
+        fac = [x for x in ratings if x.entity == "facility"]
+        if fac and not [x for x in ratings if x.entity == "issuer"] and len({(x.grade, x.outlook) for x in fac}) == 1 \
+                and fac[0].grade in SCALE and SCALE.index(fac[0].grade) <= SCALE.index(min_grade) and fac[0].outlook.lower() == outlook:
+            return S.CONDITIONAL, f"{fac[0].grade} {fac[0].outlook} (facility rating)", "pass if reviewer accepts the facility rating as the issuer rating"
         return S.MANUAL_REVIEW, None, why
     if r.grade not in SCALE:
         return S.MANUAL_REVIEW, f"{r.grade} {r.outlook}", f"unrecognised grade {r.grade}"

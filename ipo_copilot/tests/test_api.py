@@ -23,7 +23,7 @@ def test_end_to_end(tmp_path, monkeypatch):
                files={"file": ("rhp.pdf", f.read_bytes())}, headers=H("analyst"))
     assert r.status_code == 200 and r.json()["checksum"].startswith("sha256:")
     assert c.post("/cases/t1/documents", data={"doc_type": "market_snapshot", "source_owner": "nse"},
-                  files={"file": ("s.txt", b"x")}, headers=H("analyst")).status_code == 400   # needs retrieved_at
+                  files={"file": ("s.txt", b"x")}, headers=H("analyst")).status_code == 200   # retrieved_at optional (reported as an exception)
     assert c.post("/cases/t1/extract", headers=H("analyst")).json()["fields"] == len(load_fields())  # whole catalogue (>= 100 fields)
     fl = c.get("/cases/t1/fields", headers=H("analyst")).json()
     assert all(x["value"] is None for x in fl)                                       # nothing fabricated

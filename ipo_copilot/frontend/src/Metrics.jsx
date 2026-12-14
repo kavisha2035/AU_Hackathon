@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 
+const PCT = new Set(["ebitda_margin", "pat_margin", "revenue_growth", "pat_growth", "roe", "roce"]);
 // Calculated metrics with their source status and lineage: every input -> extracted field -> document and page.
 export default function Metrics({ api, caseId, tick }) {
   const [rows, setRows] = useState([]);
@@ -20,7 +21,7 @@ export default function Metrics({ api, caseId, tick }) {
               <React.Fragment key={m.metric}>
                 <tr className="clickable" onClick={() => setOpen(open === m.metric ? null : m.metric)}>
                   <td>{m.metric}</td>
-                  <td>{m.result === null ? "—" : Number(m.result).toLocaleString(undefined, { maximumFractionDigits: 4 })}{m.result !== null && m.unit && m.unit !== "ratio" ? ` ${m.unit}` : ""}</td>
+                  <td>{m.result === null ? "—" : PCT.has(m.metric) ? `${(Number(m.result) * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%` : Number(m.result).toLocaleString(undefined, { maximumFractionDigits: 4 })}{m.result !== null && !PCT.has(m.metric) && m.unit && m.unit !== "ratio" ? ` ${m.unit}` : ""}</td>
                   <td><span className={"tag " + tag(m.status)}>{show(m.status)}</span></td>
                   <td className="muted">{m.reason || (open === m.metric ? "" : "click for sources")}</td>
                 </tr>

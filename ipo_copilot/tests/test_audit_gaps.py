@@ -18,8 +18,8 @@ from app.pipeline import Case
 
 def test_policy_limits_are_plain_numbers_not_scientific():
     r = pe.limit_check("INDUSTRY_GROUP_MAX", D("450000000"), D("40000000"), D("5E+8") , "A")
-    assert r.threshold == "500000000" and "E" not in r.actual and "E" not in r.threshold
-    assert pe.limit_check("X", None, D(1), D("1E+9"), "A").threshold == "1000000000"
+    assert r.threshold == "50cr" and "E" not in r.actual and "E" not in r.threshold
+    assert pe.limit_check("X", None, D(1), D("1E+9"), "A").threshold == "100cr"
     assert pe.stop_loss(D(700)).actual == "665.00"                                   # ordinary decimals untouched
 
 
@@ -96,4 +96,4 @@ def test_metrics_endpoint_exposes_status_and_lineage(tmp_path, monkeypatch):
     rows = {m["metric"]: m for m in cl.get("/cases/mt/metrics", headers=H).json()}
     assert rows["pe"]["status"] == "verified" and rows["pe"]["result"] is not None
     assert {f["field"]: f["page"] for f in rows["pe"]["lineage"]["pat"]["fields"]} == {"restated_pat_fy26": 10}
-    assert rows["roe"]["status"] == "not_calculated" and "net_worth_fy26" in rows["roe"]["reason"]
+    assert rows["roe"]["status"] == "not_calculated" and "return_on_net_worth_pct_fy26" in rows["roe"]["reason"]

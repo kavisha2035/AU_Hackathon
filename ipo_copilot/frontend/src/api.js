@@ -21,7 +21,7 @@ export function makeApi(user, role, token) {
       const body = await r.json().catch(() => ({}));
       throw new Error(body.detail || `${r.status} ${r.statusText}`);
     }
-    return r.headers.get("content-type")?.includes("json") ? r.json() : r;
+    return !opts.raw && r.headers.get("content-type")?.includes("json") ? r.json() : r;   // raw: the Response itself (files, images)
   };
   const post = (p, body) =>
     call(p, { method: "POST", headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
@@ -39,7 +39,7 @@ export function makeApi(user, role, token) {
     diff: (c, a, b) => call(`/cases/${c}/diff?a=${a}&b=${b}`),
     downloadFile: async (c, name, version) => {
       const q = version ? `?version=${version}` : "";   // any earlier version stays downloadable
-      const url = URL.createObjectURL(await (await call(`/cases/${c}/outputs/${name}${q}`)).blob());
+      const url = URL.createObjectURL(await (await call(`/cases/${c}/outputs/${name}${q}`, { raw: true })).blob());
       const a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
     },
     fields: (c) => call(`/cases/${c}/fields`),
@@ -53,12 +53,16 @@ export function makeApi(user, role, token) {
     documents: (c) => call(`/cases/${c}/documents`),
     comment: (c, f, text) => post(`/cases/${c}/fields/${f}/comment`, { text }),
     setScenarios: (c, list) => call(`/cases/${c}/scenarios`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(list) }),
+    inputs: (c) => call(`/cases/${c}/inputs`),
+    setInputs: (c, body) => call(`/cases/${c}/inputs`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    setExposure: (c, body) => call(`/cases/${c}/exposure`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    setRatings: (c, list) => call(`/cases/${c}/ratings`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(list) }),
     runPolicy: (c) => post(`/cases/${c}/policy/run`),
     generate: (c) => post(`/cases/${c}/generate`),
     approve: (c) => post(`/cases/${c}/approve`),
     imageUrl: (c, f) => `/api/cases/${c}/fields/${f}/page-image`,
     // <img> cannot send headers, so fetch the image as a blob
-    image: async (c, f) => URL.createObjectURL(await (await call(`/cases/${c}/fields/${f}/page-image`)).blob()),
-    download: async (c, name) => URL.createObjectURL(await (await call(`/cases/${c}/outputs/${name}`)).blob()),
+    image: async (c, f) => URL.createObjectURL(await (await call(`/cases/${c}/fields/${f}/page-image`, { raw: true })).blob()),
+    download: async (c, name) => URL.createObjectURL(await (await call(`/cases/${c}/outputs/${name}`, { raw: true })).blob()),
   };
 }

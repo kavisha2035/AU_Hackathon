@@ -28,7 +28,8 @@ def F(name, v, st=V.VERIFIED, doc="rhp-001", page=3, months=12, **kw):
 def full(**over):
     base = [F("revenue_from_operations_fy26", "2000", page=11), F("revenue_from_operations_fy25", "1600", page=11),
             F("ebitda_fy26", "500", page=12), F("restated_pat_fy26", "300", page=10), F("restated_pat_fy25", "250", page=10),
-            F("net_worth_fy26", "1500", page=13), F("long_term_borrowings_fy26", "100", page=14),
+            F("net_worth_fy26", "1500", page=13), F("total_income_fy26", "2000", page=11), F("return_on_net_worth_pct_fy26", "20", page=13),
+            F("price_band_lower", "90", page=1, doc="pb-001"), F("long_term_borrowings_fy26", "100", page=14),
             F("short_term_borrowings_fy26", "50", page=14), F("cash_and_bank_balances_fy26", "80", page=15),
             F("depreciation_and_amortisation_fy26", "70", page=10), F("total_equity_fy26", "1500", page=12),
             F("intangible_assets_fy26", "100", page=12), F("capital_work_in_progress_fy26", "50", page=12),
@@ -67,7 +68,7 @@ def test_chained_calculations_use_mapped_inputs():
     m = by(case_with(full()).metrics())
     assert m["pat_margin"].result == D(300) / D(2000) and m["ebitda_margin"].result == D(500) / D(2000)
     assert m["revenue_growth"].result == (D(2000) - D(1600)) / D(1600)
-    assert m["debt_to_equity"].result == D(150) / D(1500) and m["roe"].result == D(300) / D(1500)
+    assert m["debt_to_equity"].result == D(150) / D(1500) and m["roe"].result == D("0.2")                  # RHP RoNW (average net worth) / 100
     mcap = D(100) * D(50)                                   # 5000 INR mn
     assert m["pe"].result == mcap / D(300) and m["price_to_book"].result == mcap / D(1500)
     ev = mcap + D(150) - D(80)                              # mcap -> ev -> ev multiples (two-step chain)
@@ -114,8 +115,8 @@ def test_reviewer_correction_with_citation_becomes_the_recorded_source():
     c = case_with(full(net_worth_fy26=F("net_worth_fy26", None, V.MISSING, doc=None, page=None)))
     c.session.correct("net_worth_fy26", D(1400), "rev", Role.REVIEWER, "from audited BS",
                       citation=dict(doc_id="fs-009", page=77, verified=True))
-    m = by(c.metrics())["roe"]
-    assert m.result == D(300) / D(1400) and m.status == "verified"
+    m = by(c.metrics())["price_to_book"]
+    assert m.result == D(100) * D(50) / D(1400) and m.status == "verified"
     f = m.lineage["net_worth"]["fields"][0]
     assert (f["doc_id"], f["page"]) == ("fs-009", 77)
 
@@ -178,8 +179,8 @@ def test_growth_withheld_when_period_lengths_differ():
     m = by(c.metrics())
     assert m["pat_growth"].result is None and "non-comparable periods (9M vs 12M)" in m["pat_growth"].status_reason
     assert m["revenue_growth"].result is not None                                            # revenue periods match
-    assert m["pat_margin"].result is None and "non-comparable" in m["pat_margin"].exception   # 9M pat / 12M revenue
-    for n in ("pe", "eps", "roe"):                                                           # annual ratios need 12M
+    assert m["pat_margin"].result is None and "non-comparable" in m["pat_margin"].exception   # 9M pat / 12M total income
+    for n in ("pe", "eps"):                                                           # annual ratios need 12M
         assert m[n].result is None and "not a full-year period (pat 9M)" in m[n].exception, n
     assert m["ebitda_margin"].result is not None and m["debt_to_equity"].result is not None   # unaffected
 
@@ -270,8 +271,8 @@ def test_diff_works_across_regenerations_including_metrics(tmp_path):
     c.generate("ann")                                                                        # v3: identical to v2
     d12 = {r["field"]: r for r in c.session.diff(1, 2)}
     assert d12["net_worth_fy26"]["before"] == "1500" and d12["net_worth_fy26"]["after"] == "1400"
-    assert "metric:roe" in d12 and "metric:debt_to_equity" in d12 and "metric:pe" not in d12
-    assert d12["metric:roe"]["status_before"] == "verified"
+    assert "metric:price_to_book" in d12 and "metric:debt_to_equity" in d12 and "metric:pe" not in d12
+    assert d12["metric:price_to_book"]["status_before"] == "verified"
     assert c.session.diff(2, 3) == []                                                       # a pure regeneration changes nothing
     assert {r["field"] for r in c.session.diff(1, 3)} == set(d12)
     with pytest.raises(KeyError):

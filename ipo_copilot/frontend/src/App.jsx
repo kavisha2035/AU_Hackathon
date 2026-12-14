@@ -4,6 +4,7 @@ import Setup from "./Setup.jsx";
 import Conflicts from "./Conflicts.jsx";
 import Versions from "./Versions.jsx";
 import Metrics from "./Metrics.jsx";
+import Inputs from "./Inputs.jsx";
 import {
   HomeIcon, PlusSquareIcon, FolderIcon, FileCheckIcon, ShieldCheckIcon,
   HistoryIcon, SunIcon, MoonIcon, ArrowRightIcon, ChevronsLeftIcon, ChevronsRightIcon,
@@ -272,7 +273,7 @@ function Workspace({ session, onLogout }) {
     }
     setScenErr("");
     guard(async () => {
-      await api.setScenarios(caseId, scen.map((s) => ({ name: s.name.trim(), amount: s.amount === "" ? null : s.amount })));
+      await api.setScenarios(caseId, scen.map((s) => ({ name: s.name.trim(), amount: s.amount === "" ? null : s.amount, multiple: s.multiple ? s.multiple : null })));
       setPolicy(await api.runPolicy(caseId));
       await refresh();
     }, "Policy run");
@@ -346,6 +347,13 @@ function Workspace({ session, onLogout }) {
               >
                 <span className="nav-left"><FileCheckIcon /><span className="nav-label">Fields &amp; Evidence</span></span>
                 {fields.length > 0 && <span className="nav-badge">{fields.length}</span>}
+              </button>
+              <button
+                className={`nav-item ${page === "case" && tab === "inputs" ? "active" : ""}`}
+                onClick={() => { setPage("case"); setTab("inputs"); }}
+                title="Reviewer inputs"
+              >
+                <span className="nav-left"><ShieldCheckIcon /><span className="nav-label">Inputs</span></span>
               </button>
               <button
                 className={`nav-item ${page === "case" && tab === "policy" ? "active" : ""}`}
@@ -673,6 +681,7 @@ function Workspace({ session, onLogout }) {
           </>
         )}
 
+        {tab === "inputs" && <Inputs api={api} caseId={caseId} guard={guard} tick={tick} scen={scen} setScen={setScen} />}
         {tab === "policy" && (
           <section>
             <h3>Bid scenarios &amp; Investment Policy checks</h3>
@@ -693,6 +702,15 @@ function Workspace({ session, onLogout }) {
                     value={s.amount}
                     aria-label={`scenario ${i + 1} amount`}
                     onChange={(e) => { setScen(scen.map((x, j) => j === i ? { ...x, amount: e.target.value } : x)); setScenErr(""); }}
+                  />
+                </div>
+                <div className="field" style={{ width: 150 }}>
+                  {i === 0 && <label>Subscription multiple</label>}
+                  <input
+                    placeholder="e.g. 25"
+                    value={s.multiple ?? ""}
+                    aria-label={`scenario ${i + 1} multiple`}
+                    onChange={(e) => { setScen(scen.map((x, j) => j === i ? { ...x, multiple: e.target.value } : x)); setScenErr(""); }}
                   />
                 </div>
               </div>

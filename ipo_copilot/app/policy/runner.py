@@ -14,6 +14,7 @@ D, CR = Decimal, Decimal("1e7")
 class Scenario:
     name: str
     amount: Decimal | None            # INR
+    multiple: Decimal | None = None   # expected subscription multiple of the category (reviewer input)
 
 
 @dataclass
@@ -35,6 +36,21 @@ class IPOInputs:
     public_shares: Decimal | None = None
     pats: list = field(default_factory=list)          # preceding 3 years, oldest first
     ratings: list = field(default_factory=list)
+    lot: Decimal | None = None
+    ofs_shares: Decimal | None = None
+    tech_led: bool = False
+    rbi: dict | None = None                           # reviewer attestation {"status", "note"}
+
+
+def shares_for(s: Scenario, price, lot):
+    """(max_shares, allotment_shares): max = floor(bid / price / lot) * lot; allotment = floor(max / multiple / lot) * lot."""
+    from math import floor
+    if None in (s.amount, price, lot) or not price or not lot:
+        return None, None
+    mx = D(floor(s.amount / price / lot)) * lot
+    if not s.multiple:
+        return mx, None
+    return mx, D(floor(mx / s.multiple / lot)) * lot
 
 
 def load_rules(path="config/policy/rules.yaml") -> dict:
@@ -75,13 +91,15 @@ def run_all(inp: IPOInputs, scenarios: list[Scenario], exp: Exposure, cfg: dict,
     st, actual, why = rt.evaluate(inp.ratings)
     t.append(ComplianceTest(rule_id="CREDIT_RATING", clause="", threshold="BBB- stable", actual=actual, status=st, note=why))
     t.append(pe.min_mcap(inp.price_lo, inp.price_hi, inp.post_issue_shares, th("MIN_MCAP", D(2000))))
-    t.append(pe.profitability(inp.pats))
-    t.append(pe.free_float(inp.public_shares, inp.post_issue_shares, th("FREE_FLOAT_MIN", D(10))))
+    t.append(pe.profitability(inp.pats, inp.tech_led))
+    t.append(pe.free_float(inp.ofs_shares, inp.post_issue_shares, th("FREE_FLOAT_MIN", D(10))))
+    t.append(pe.rbi_defaulter(inp.rbi))
     t.append(pe.stop_loss(price))
     for s in scenarios:
-        t.append(pe.bank_holding(s.amount, price, inp.post_issue_shares, s.name, th("BANK_HOLDING_MAX", D(1))))
+        mx, al = shares_for(s, price, inp.lot)
+        t.append(pe.bank_holding(al, inp.post_issue_shares, s.name, th("BANK_HOLDING_MAX", D(1))))
         ind_lim = th("INDUSTRY_GROUP_MAX", D(50)) * CR
-        t.append(pe.limit_check("INDUSTRY_GROUP_MAX", exp.industry_group_existing, s.amount, ind_lim, s.name))
+        t.append(pe.limit_check("INDUSTRY_GROUP_MAX", exp.industry_group_existing, None if al is None else al * price, ind_lim, s.name))
         t.append(pe.limit_check("ISSUER_LIMIT", exp.issuer_existing, s.amount, exp.issuer_limit, s.name))
         t.append(pe.limit_check("ANNUAL_IPO_LIMIT", exp.annual_ipo_existing, s.amount, exp.annual_ipo_limit, s.name))
         t.append(pe.limit_check("CAPMKT_EXPOSURE_LIMIT", exp.capmkt_existing, s.amount, exp.capmkt_limit, s.name))

@@ -14,7 +14,7 @@ Outputs per version: `IPO_Working.xlsx` (live formulas), IC Note (`.docx` + `.pd
 
 ## Status (read this first)
 
-Built and tested end to end on a synthetic RHP, and **extraction has been run on the real Tonbo RHP** (554 pages, no PDF outline) against the hand-labelled gold set: 8 of 8 scored fields match with deterministic rules only, no LLM. Not yet run on the rest of the Tonbo pack (anchor letter, ads, exposure summary, policy) or with a live LLM. Known gaps:
+Built and tested end to end on a synthetic RHP, and **extraction has been run on the real Tonbo RHP** (554 pages, no PDF outline) against the hand-labelled gold set: 8 of 8 scored fields match with deterministic rules only, no LLM. The rest of the Tonbo pack (anchor letter, NSE pages, rating, exposure slide, scanned policy extract) has also been run (`ipo_copilot/benchmark/uc2_pack/RESULTS.md`); nothing has been run with a live LLM. Known gaps:
 
 - Policy rules in `config/policy/rules.yaml`: 6 of 10 are encoded from the supplied scanned, redacted policy extract (the policy's own heading, page via `clause_ref`, verbatim `quote`) and verified against its OCR text; the checksum of that extract is recorded. The extract states no policy version or date, and the lines for free float, single-issuer, annual IPO and capital-market-exposure limits are blacked out, so those four rules stay `TBD`/unverified. Until every rule is verified every policy result stays MANUAL_REVIEW (the computed value is still shown in the note).
 - Readers now exist for the anchor letter (per-investor table, reconciled to the letter's own totals), NSE issue-information/security-parameter pages (`market_snapshot`), rating rationales, and the exposure slide (`.pptx`). Price-band advertisements are OCR-only and low quality. Exposure, ratings and anchor allocations can still be entered through `PUT /cases/{id}/exposure`, `/ratings`, `/anchor` (a person's entry is never overwritten by a document).
@@ -22,7 +22,7 @@ Built and tested end to end on a synthetic RHP, and **extraction has been run on
 - The field catalogue now has 208 fields (9 original + 13 issue/capital-structure fields + 62 financial line items x 3 fiscal years, read from the RHP summary financials). On the real Tonbo RHP, 199 of the new/extended labelled fields match; those labels were transcribed by the AI assistant from the RHP and are marked `reviewed: false`, so they are reported separately from the human-labelled headline score until a person reviews them. Cells the RHP prints as `-` (nil) stay MISSING rather than becoming 0. Only the summary-financials statements are covered; segment, ratio and notes-level figures are not. `public_shareholding_post_issue` still has no checkable gold value (48,939,500 does not appear in the RHP).
 - Units: money is INR million and share counts are converted to millions before ratios (EPS, P/E), because the RHP prints PAT in INR mn and shares as a raw count.
 - Auth is a prototype: server-side users file, password login, in-memory sessions (see *Authentication* below); no SSO/MFA. Cases are saved as JSON under `data/cases/<id>/state.json` after every change and reloaded on start (no database, not encrypted). **Do not use for real data until SSO and proper storage are added.**
-- Excel formulas are verified with a pure-Python evaluator (`pip install -e ".[xlcheck]"`; those tests skip otherwise) against the calc engine, including missing-input, zero and negative-denominator flags. They have not been opened in real Excel. OCR for scanned pages is described in the OCR section; it was exercised on synthetic image-only PDFs and a rasterised copy of the price-band advertisement, not on a real scanned Investment Policy (none was supplied).
+- Excel formulas are verified with a pure-Python evaluator (`pip install -e ".[xlcheck]"`; those tests skip otherwise) against the calc engine, including missing-input, zero and negative-denominator flags. They have not been opened in real Excel. OCR for scanned pages is described in the OCR section; it was exercised on synthetic image-only PDFs and a rasterised copy of the price-band advertisement, and on the real scanned (redacted) Investment Policy extract in the UC2 pack.
 - The LLM paths have only been tested with fakes, never against the live API.
 
 ## Requirements
@@ -82,6 +82,8 @@ Off by default; nothing leaves the machine unless enabled.
 |---|---|
 | `IPO_LLM=anthropic` | Enables both the extraction LLM and the narrative LLM |
 | `ANTHROPIC_API_KEY` | Credentials (never returned by any endpoint) |
+| `IPO_LLM=openai_compat` | Any OpenAI-compatible endpoint: key in `LLM_API_KEY`, `IPO_LLM_BASE_URL` required, model in `IPO_LLM_MODEL` |
+| `IPO_LLM_EXTRACT=off` | Field extraction stays deterministic; only the narrative uses the LLM |
 | `IPO_LLM_BASE_URL` | Private / no-retention endpoint (strongly recommended) |
 | `IPO_LLM_MODEL` | Default `claude-sonnet-5-5` |
 
@@ -102,7 +104,7 @@ Rules that hold regardless of settings:
 python -m pytest -q
 ```
 
-165 tests cover calc, policy, ingest, extraction, validation, review/audit, API, benchmark and the LLM wiring (with fakes). If pytest fails loading unrelated plugins in a crowded global environment, use `python -m pytest -q -p no:cacheprovider --disable-plugin-autoload`.
+About 380 tests cover calc, policy, ingest, extraction, validation, review/audit, API, benchmark and the LLM wiring (with fakes). If pytest fails loading unrelated plugins in a crowded global environment, use `python -m pytest -q -p no:cacheprovider --disable-plugin-autoload`.
 
 ## Benchmark
 

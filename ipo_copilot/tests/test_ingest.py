@@ -22,9 +22,8 @@ def test_registry(tmp_path):
     assert r.register(f, "rhp", "issuer").doc_id == d.doc_id   # idempotent
     p = r.register(f, "policy_extract", "bank")
     assert p.confidentiality == Confidentiality.CONFIDENTIAL and not r.llm_allowed(p.doc_id)
-    with pytest.raises(ValueError):
-        r.register(f, "market_snapshot", "nse")
-    assert len(Registry(tmp_path / "store").docs) == 2          # persisted
+    assert r.register(f, "market_snapshot", "nse").retrieved_at is None     # optional; the exception report says "not stated"
+    assert len(Registry(tmp_path / "store").docs) == 3          # persisted
 
 
 def test_stale(tmp_path):

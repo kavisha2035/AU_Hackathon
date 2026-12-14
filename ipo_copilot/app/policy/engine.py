@@ -53,24 +53,37 @@ def min_mcap(price_lo, price_hi, shares, threshold_cr=D(2000)):
     return _t("MIN_MCAP", st, f"{_plain(lo)}cr-{_plain(hi)}cr", f">= {_plain(threshold_cr)}cr", "tested at both band ends")
 
 
-def profitability(pats: list[Decimal | None]):
-    if len(pats) < 3 or any(p is None for p in pats):
-        return _t("PROFITABILITY", S.MANUAL_REVIEW, None, "3 profitable years", "input missing")
-    return _t("PROFITABILITY", S.FAIL if any(p <= 0 for p in pats) else S.PASS, pats, "3 profitable years")
+def profitability(pats: list[Decimal | None], tech_led: bool = False):
+    n = 2 if tech_led else 3                   # policy: 3 years, 2 for tech-led companies (reviewer says which applies)
+    thr = f"{n} profitable years" + (" (tech-led, reviewer input)" if tech_led else "")
+    pats = list(pats)[-n:]
+    if len(pats) < n or any(p is None for p in pats):
+        return _t("PROFITABILITY", S.MANUAL_REVIEW, None, thr, "input missing")
+    return _t("PROFITABILITY", S.FAIL if any(p <= 0 for p in pats) else S.PASS, pats, thr)
 
 
-def free_float(public_shares, post_issue_shares, min_pct=D(10)):
-    if public_shares is None or not post_issue_shares:
+def free_float(ofs_shares, post_issue_shares, min_pct=D(10)):
+    """Free float = offer-for-sale shares / post-issue shares, per the sample IC note's definition."""
+    if ofs_shares is None or not post_issue_shares:
         return _t("FREE_FLOAT_MIN", S.MANUAL_REVIEW, None, f">= {min_pct}%", "input missing")
-    pct = public_shares / post_issue_shares * 100
-    return _t("FREE_FLOAT_MIN", S.PASS if pct >= min_pct else S.FAIL, pct, f">= {min_pct}%")
+    pct = ofs_shares / post_issue_shares * 100
+    return _t("FREE_FLOAT_MIN", S.PASS if pct >= min_pct else S.FAIL, f"{pct:.2f}%", f">= {min_pct}%", "per sample IC note definition (OFS / post-issue shares)")
 
 
-def bank_holding(bid, price, post_issue_shares, scenario, max_pct=D(1)):
-    if None in (bid, price, post_issue_shares) or price == 0 or post_issue_shares == 0:
-        return _t("BANK_HOLDING_MAX", S.MANUAL_REVIEW, None, f"< {max_pct}%", "input missing", scenario)
-    pct = (bid / price) / post_issue_shares * 100
-    return _t("BANK_HOLDING_MAX", S.PASS if pct < max_pct else S.FAIL, pct, f"< {max_pct}%", scenario=scenario)
+def bank_holding(allot_shares, post_issue_shares, scenario, max_pct=D(1)):
+    """Holding after allotment (expected allotment shares), not the bid."""
+    if None in (allot_shares, post_issue_shares) or post_issue_shares == 0:
+        return _t("BANK_HOLDING_MAX", S.MANUAL_REVIEW, None, f"< {max_pct}%", "allotment needs bid, lot size and expected subscription multiple", scenario)
+    pct = allot_shares / post_issue_shares * 100
+    return _t("BANK_HOLDING_MAX", S.PASS if pct < max_pct else S.FAIL, f"{pct:.4f}%", f"< {max_pct}%", scenario=scenario)
+
+
+def rbi_defaulter(att):
+    """att: {"status": "pass"|"fail", "note": str} entered by a reviewer; nothing entered => manual review."""
+    if not att or att.get("status") not in ("pass", "fail"):
+        return _t("RBI_DEFAULTER", S.MANUAL_REVIEW, None, "not in RBI defaulter list", "reviewer attestation not entered")
+    return _t("RBI_DEFAULTER", S.PASS if att["status"] == "pass" else S.FAIL, att["status"], "not in RBI defaulter list",
+              "reviewer attestation: " + (att.get("note") or "no note"))
 
 
 def stop_loss(issue_price):
@@ -80,9 +93,13 @@ def stop_loss(issue_price):
               "trigger price; not testable before listing")
 
 
+def _cr(x):
+    return "None" if x is None else f"{_plain(x / CR)}cr"
+
+
 def limit_check(rule_id, existing, proposed, limit, scenario):
     if None in (existing, proposed, limit) or limit == 0:
-        return _t(rule_id, S.MANUAL_REVIEW, None, _plain(limit), "input missing", scenario)
+        return _t(rule_id, S.MANUAL_REVIEW, None, _cr(limit), "input missing", scenario)
     util, head = utilisation_headroom(existing, proposed, limit)
-    return _t(rule_id, S.PASS if head >= 0 else S.FAIL, f"util={_plain(util)} headroom={_plain(head)}", _plain(limit),
+    return _t(rule_id, S.PASS if head >= 0 else S.FAIL, f"util={_plain(util)} headroom={_plain(head)}", _cr(limit),
               scenario=scenario)
