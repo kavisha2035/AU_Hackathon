@@ -10,10 +10,17 @@
 **Team AUthority · AUreka Hackathon (AU Bank) · UC2: IPO Note and Investment Working automation**
 From a 400-page RHP to a cited IC Note and a live-formula IPO Working in minutes, with every number traceable to a document and page.
 
-![tests](https://img.shields.io/badge/tests-390%20passing-brightgreen) ![python](https://img.shields.io/badge/python-3.10%2B-blue) ![LLM](https://img.shields.io/badge/LLM-off%20by%20default-lightgrey) ![citations](https://img.shields.io/badge/traceability-273%2F273%20facts-brightgreen) ![policy](https://img.shields.io/badge/policy-PARTIAL%20(redacted%20clauses)-orange) ![decisions](https://img.shields.io/badge/investment%20decisions%20made-0-red)
+![live](https://img.shields.io/badge/live_demo-13.53.89.228%3A8000-blue) ![tests](https://img.shields.io/badge/tests-390%20passing-brightgreen) ![python](https://img.shields.io/badge/python-3.10%2B-blue) ![LLM](https://img.shields.io/badge/LLM-off%20by%20default-lightgrey) ![citations](https://img.shields.io/badge/traceability-273%2F273%20facts-brightgreen) ![policy](https://img.shields.io/badge/policy-PARTIAL%20(redacted%20clauses)-orange) ![decisions](https://img.shields.io/badge/investment%20decisions%20made-0-red)
 
 > [!IMPORTANT]
 > The system never makes or executes an investment decision. Bank policy and exposure data are confidential, are never sent to an LLM, and are not in this repository.
+
+## Live Demo (Deployed on AWS EC2)
+
+- **Web App:** <http://13.53.89.228:8000>
+- **API Docs (Swagger):** <http://13.53.89.228:8000/docs>
+- **Demo Credentials (`approver` role):** Username `approver1` · Password `Kavisha@2005`
+- **Pre-loaded Case:** `tonbo_ipo_2026` (9 registered documents, 282 extracted fields with side-by-side page images)
 
 ## For judges: 3 minutes
 
