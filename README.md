@@ -64,9 +64,12 @@ python -m app.benchmark.run benchmark/demo/spec.yaml --out benchmark/out
 
 ## Screenshots
 
-| Evidence | Policy (PARTIAL) | IC Note |
-|---|---|---|
-| ![](docs/img/evidence.png) | ![](docs/img/policy.png) | ![](docs/img/ic_note.png) |
+<p align="center">
+  <img src="docs/img/dashboard.png" width="49%" alt="Cases Dashboard" />&nbsp;<img src="docs/img/ingest.png" width="49%" alt="Document ingestion and source conflicts" /><br>
+  <img src="docs/img/evidence.png" width="49%" alt="Fields and Evidence with live RHP page image" />&nbsp;<img src="docs/img/policy.png" width="49%" alt="Policy checks with NOT VERIFIABLE rules" /><br>
+  <img src="docs/img/ic_note.png" width="60%" alt="IC Note and frozen version outputs" />
+</p>
+<p align="center"><sub><b>Top:</b> Cases Dashboard · Document Ingestion &amp; Conflicts &nbsp;|&nbsp; <b>Middle:</b> Fields &amp; Evidence · Policy Gate (PARTIAL) &nbsp;|&nbsp; <b>Bottom:</b> IC Note &amp; Outputs</sub></p>
 ## Contents
 
 1. [At a glance](#1-at-a-glance)
