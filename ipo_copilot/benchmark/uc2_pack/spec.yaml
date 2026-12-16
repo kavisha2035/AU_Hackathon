@@ -1,0 +1,42 @@
+# UC2 pack benchmark (Tonbo). The pack documents are kept outside the repository (confidential policy/exposure data); paths are relative to this file.
+case_id: uc2-pack
+ipo_type: mainboard
+documents:
+  - {path: "../../usecase 2_IPO Working Note/02_Public_Input_Data/Tonbo imaging India limited RHP.pdf", doc_type: rhp, owner: issuer}
+  - {path: "../../usecase 2_IPO Working Note/02_Public_Input_Data/Anchor Intimation Letter.pdf", doc_type: anchor_letter, owner: exchange}
+  - {path: "../../usecase 2_IPO Working Note/02_Public_Input_Data/Issue Information - NSE India.pdf", doc_type: market_snapshot, owner: exchange, retrieved_at: "2026-10-15T12:25:00+05:30"}
+  - {path: "../../usecase 2_IPO Working Note/02_Public_Input_Data/POSTANCHOR_PARAMETERS_TONBO.pdf", doc_type: market_snapshot, owner: exchange}
+  - {path: "../../usecase 2_IPO Working Note/02_Public_Input_Data/Rating Rationale.pdf", doc_type: rating_rationale, owner: rating agency}
+  - {path: "../../usecase 2_IPO Working Note/02_Public_Input_Data/TIIL_Price Band Ad_FE_12.10.2026.pdf", doc_type: price_band_ad, owner: issuer}
+  - {path: "../../usecase 2_IPO Working Note/02_Public_Input_Data/TIIL_Price Band Ad_Jansatta_12.10.2026.pdf", doc_type: price_band_ad, owner: issuer}
+  - {path: "../../usecase 2_IPO Working Note/03_Redacted_Internal_Data/Equity_Investments_IPO_Extract.pdf", doc_type: policy_extract, owner: internal}
+  - {path: "../../usecase 2_IPO Working Note/03_Redacted_Internal_Data/Capital Market Exposure as on Sep 2026.pptx", doc_type: exposure_summary, owner: internal}
+gold: gold.yaml
+period: FY26
+# FY26 inputs, hand-read from the RHP (INR mn; shares in mn). Reviewer zeros (RHP p92 prints '-'): long-term borrowings FY25/FY26, capital WIP FY24.
+fin_inputs: {revenue: 3626.48, ebitda: 1046.18, pat: 508.80, total_income: 3699.39, total_debt: 1160.64, net_worth: 5531.59, prev_net_worth: 4901.38,
+             ebit: 732.83, capital_employed: 5041.23, shares: 57.2821, price: 700, price_lo: 665, prev_revenue: 4690.80, prev_pat: 727.57, cash: 161.79}
+# hand-verified expected metrics (RHP / sample workbook); ROCE for the three years uses the RHP's own printed ROCE as the check
+expected_metrics:
+  - {metric: pat_margin, value: 0.1375, tol: 0.00005, source: "RHP p257 PAT margin 13.75%"}
+  - {metric: pe_lower_band, value: 74.87, tol: 0.005, source: "665 x 57,282,100 / 508.80 mn"}
+  - {metric: mcap_to_sales, value: 11.06, tol: 0.005, source: "700 x 57,282,100 / 3,626.48 mn"}
+  - {metric: roce, period: FY26, value: 0.1454, tol: 0.00005, source: "RHP p257 ROCE 14.54%"}
+  - {metric: roce, period: FY25, value: 0.2741, tol: 0.00005, source: "RHP p257 ROCE 27.41%",
+     inputs: {ebit: 1124.73, capital_employed: 4104.07}}
+  - {metric: roce, period: FY24, value: 0.6776, tol: 0.00005, source: "RHP p257 ROCE 67.76%",
+     inputs: {ebit: 989.29, capital_employed: 1459.96}}
+scenarios: [{name: A, amount: 5950000000, multiple: 25}]
+# expected shares for scenario A: floor(bid / upper price / lot) x lot, then floor(max / multiple / lot) x lot
+expected_shares: {A: {max_shares: 8499981, allotment_shares: 339990, allotment_value_cr: 23.80}}
+# policy result figures that are hand-checked; each must appear in the system's `actual` text
+expected_policy:
+  - {rule: FREE_FLOAT_MIN, contains: "21.2528%"}
+  - {rule: BANK_HOLDING_MAX, scenario: A, contains: "0.5935%"}
+  - {rule: INDUSTRY_GROUP_MAX, scenario: A, contains: "allotment 23.80cr", status: pass}
+exposure: {capmkt_existing: 9027100000}
+ratings: [{grade: "BBB+", outlook: stable, entity: facility}]
+policy_inputs: {price_lo: 665, price_hi: 700, post_issue_shares: 57282100, public_shares: 12174046, ofs_shares: 12174046, lot: 21,
+                pats: [685.43, 727.57, 508.80]}
+# Productivity baseline: ESTIMATES, not a timed measurement (no analyst was timed). Shown in the report as an estimate.
+baseline: {manual_minutes: 240, review_minutes: 30, measured_by: "ESTIMATE (assumption, not timed)", measured_on: "2026-12-16"}

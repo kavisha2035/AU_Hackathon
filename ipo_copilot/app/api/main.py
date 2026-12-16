@@ -17,7 +17,7 @@ from app.jobs import ExtractionCancelled, Job
 from app.llm_factory import get_extractor, get_narrator, llm_status
 from app.pipeline import Case
 from app.policy.rating import Rating
-from app.policy.runner import Exposure, Scenario
+from app.policy.runner import Exposure, Scenario, overall_result
 
 CASES: dict[str, Case] = {}
 DATA = Path("data/cases")
@@ -356,7 +356,7 @@ def scenarios(case_id: str, body: list[Scen], u: User = Depends(user)):
 @app.post("/cases/{case_id}/policy/run")
 def policy(case_id: str, u: User = Depends(user)):
     c = live(case_id); c.run_policy()
-    return {"blocked": c.policy_blocked, "policy": c.policy_info, "tests": c.tests_for(u.role)}
+    return {"blocked": c.policy_blocked, "overall": overall_result(c.policy_blocked), "policy": c.policy_info, "tests": c.tests_for(u.role)}
 
 
 @app.get("/cases/{case_id}/metrics")
@@ -382,7 +382,7 @@ def generate(case_id: str, u: User = Depends(user)):
     from app.core.access import require
     require(u.role, "accept")
     c = live(case_id); out = c.generate(u.name, get_narrator(), u.role)
-    return {"version": c.session.version, "files": list(out), "completeness_pct": c.completeness,
+    return {"version": c.session.version, "files": list(out), "unchanged": c.generate_unchanged, "completeness_pct": c.completeness,
             "ai_narrative": llm_status()["enabled"]}
 
 

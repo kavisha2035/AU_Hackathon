@@ -25,6 +25,12 @@ def assert_policy_ok(rules_checksum: str | None, uploaded_checksum: str | None, 
         raise PolicyBlocked(f"clause reference missing (TBD) for rules: {noclause}")
 
 
+def gated_rules(rules: list[dict]) -> set[str]:
+    """Rules whose result cannot be concluded: not verified, or verified without a real clause reference."""
+    from app.policy.verify import is_unresolved
+    return {r["rule_id"] for r in rules if not r.get("verified") or is_unresolved(r.get("clause"))}
+
+
 def _plain(x) -> str:
     """Decimal as plain digits (never 5E+8 / 1.0E+9), for thresholds and results a reviewer reads."""
     if isinstance(x, Decimal):
@@ -50,7 +56,7 @@ def min_mcap(price_lo, price_hi, shares, threshold_cr=D(2000)):
         st = S.FAIL
     else:
         st = S.CONDITIONAL
-    return _t("MIN_MCAP", st, f"{_plain(lo)}cr-{_plain(hi)}cr", f">= {_plain(threshold_cr)}cr", "tested at both band ends")
+    return _t("MIN_MCAP", st, f"{lo:.2f}cr-{hi:.2f}cr", f">= {_plain(threshold_cr)}cr", "tested at both band ends")
 
 
 def profitability(pats: list[Decimal | None], tech_led: bool = False):
@@ -67,7 +73,7 @@ def free_float(ofs_shares, post_issue_shares, min_pct=D(10)):
     if ofs_shares is None or not post_issue_shares:
         return _t("FREE_FLOAT_MIN", S.MANUAL_REVIEW, None, f">= {min_pct}%", "input missing")
     pct = ofs_shares / post_issue_shares * 100
-    return _t("FREE_FLOAT_MIN", S.PASS if pct >= min_pct else S.FAIL, f"{pct:.2f}%", f">= {min_pct}%", "per sample IC note definition (OFS / post-issue shares)")
+    return _t("FREE_FLOAT_MIN", S.PASS if pct >= min_pct else S.FAIL, f"{pct:.4f}%", f">= {min_pct}%", "per sample IC note definition (OFS / post-issue shares)")
 
 
 def bank_holding(allot_shares, post_issue_shares, scenario, max_pct=D(1)):
@@ -97,9 +103,25 @@ def _cr(x):
     return "None" if x is None else f"{_plain(x / CR)}cr"
 
 
+def is_unresolved(clause):
+    from app.policy.verify import is_unresolved as _u
+    return _u(clause)
+
+
+def allotment_limit(rule_id, allot_value, existing, limit, scenario):
+    """Rs-limit on the amount ALLOTTED (policy wording: 'in terms of allotment'): expected allotment (bid / multiple) plus any existing
+    industry/group exposure that was entered. Existing exposure is never assumed to be zero; the note says when it was not entered."""
+    if allot_value is None or limit in (None, 0):
+        return _t(rule_id, S.MANUAL_REVIEW, None, _cr(limit), "needs bid amount and expected subscription multiple", scenario)
+    total = allot_value + (existing or 0)
+    note = "" if existing is not None else "existing industry/group exposure not entered: expected allotment alone tested"
+    return _t(rule_id, S.PASS if total <= limit else S.FAIL, f"allotment {allot_value / CR:.2f}cr" + ("" if existing is None else f" + existing {existing / CR:.2f}cr"),
+              "<= " + _cr(limit), note, scenario)
+
+
 def limit_check(rule_id, existing, proposed, limit, scenario):
     if None in (existing, proposed, limit) or limit == 0:
         return _t(rule_id, S.MANUAL_REVIEW, None, _cr(limit), "input missing", scenario)
     util, head = utilisation_headroom(existing, proposed, limit)
-    return _t(rule_id, S.PASS if head >= 0 else S.FAIL, f"util={_plain(util)} headroom={_plain(head)}", _cr(limit),
+    return _t(rule_id, S.PASS if head >= 0 else S.FAIL, f"util={util * 100:.2f}% headroom={head / CR:.2f}cr", _cr(limit),
               scenario=scenario)

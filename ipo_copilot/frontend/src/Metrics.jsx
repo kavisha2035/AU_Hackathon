@@ -20,7 +20,7 @@ export default function Metrics({ api, caseId, tick }) {
             {rows.map((m) => (
               <React.Fragment key={m.metric}>
                 <tr className="clickable" onClick={() => setOpen(open === m.metric ? null : m.metric)}>
-                  <td>{m.metric}</td>
+                  <td>{m.metric === "pe" ? "pe (upper band)" : m.metric}</td>
                   <td>{m.result === null ? "—" : PCT.has(m.metric) ? `${(Number(m.result) * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%` : Number(m.result).toLocaleString(undefined, { maximumFractionDigits: 4 })}{m.result !== null && !PCT.has(m.metric) && m.unit && m.unit !== "ratio" ? ` ${m.unit}` : ""}</td>
                   <td><span className={"tag " + tag(m.status)}>{show(m.status)}</span></td>
                   <td className="muted">{m.reason || (open === m.metric ? "" : "click for sources")}</td>

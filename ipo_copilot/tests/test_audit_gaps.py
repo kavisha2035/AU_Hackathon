@@ -96,4 +96,4 @@ def test_metrics_endpoint_exposes_status_and_lineage(tmp_path, monkeypatch):
     rows = {m["metric"]: m for m in cl.get("/cases/mt/metrics", headers=H).json()}
     assert rows["pe"]["status"] == "verified" and rows["pe"]["result"] is not None
     assert {f["field"]: f["page"] for f in rows["pe"]["lineage"]["pat"]["fields"]} == {"restated_pat_fy26": 10}
-    assert rows["roe"]["status"] == "not_calculated" and "return_on_net_worth_pct_fy26" in rows["roe"]["reason"]
+    assert rows["roe"]["status"] == "not_calculated" and "net_worth_fy25" in rows["roe"]["reason"]

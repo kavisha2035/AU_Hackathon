@@ -282,6 +282,7 @@ function Workspace({ session, onLogout }) {
   const TAB_TITLES = {
     setup: "Setup & Conflicts",
     fields: "Fields & Evidence",
+    inputs: "Reviewer Inputs",
     policy: "Bid Scenarios & Policy",
     versions: "Versions, Outputs & Audit",
   };
@@ -507,7 +508,7 @@ function Workspace({ session, onLogout }) {
                       <div className="kpi-label">Policy &amp; Docs</div>
                       <div className="kpi-value">{docs.length} docs</div>
                       <div className="kpi-sub">
-                        {policy ? (policy.blocked ? "Blocked" : `${policy.tests.length} checks run`) : "Policy not run"}
+                        {policy ? (policy.blocked ? (policy.overall === "PARTIAL" ? "Partial" : "Blocked") : `${policy.tests.length} checks run`) : "Policy not run"}
                       </div>
                     </div>
                     <div className="kpi-icon emerald"><HistoryIcon /></div>
@@ -720,7 +721,7 @@ function Workspace({ session, onLogout }) {
               <button onClick={() => setScen([...scen, { name: String.fromCharCode(65 + scen.length), amount: "" }])}>Add scenario</button>
               <button className="primary" disabled={!caseId} onClick={submitPolicy}>Run checks</button>
             </div>
-            {policy?.blocked && <p className="err">Automated conclusion blocked: {policy.blocked}</p>}
+            {policy?.blocked && <p className="err">Overall result: {policy.overall || "BLOCKED"}. Only these are blocked: {policy.blocked}</p>}
             {policy?.policy && (
               <p className="muted">
                 Policy {policy.policy.policy_version || "version not set"} · rules verified {policy.policy.rules_verified}/{policy.policy.rules_total} ·

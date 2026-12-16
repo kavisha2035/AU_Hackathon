@@ -31,7 +31,7 @@ def _finish(ws, widths: dict[int, float] | None = None, wrap: tuple[int, ...] = 
         ws.column_dimensions[letter].width = (widths or {}).get(i, min(max(10, longest + 2), 60))
 
 INPUTS = ["revenue", "ebitda", "pat", "total_debt", "net_worth", "ebit", "capital_employed", "shares", "price",
-          "prev_revenue", "prev_pat", "cash", "total_income", "ronw_pct", "price_lo"]
+          "prev_revenue", "prev_pat", "cash", "total_income", "ronw_pct", "price_lo", "prev_net_worth"]
 # name, input keys that must be present, denominator template (None = no division), numerator/expression template
 RATIOS = [
     ("ebitda_margin", ["ebitda", "revenue"], "{revenue}", "{ebitda}/{revenue}"),
@@ -39,7 +39,7 @@ RATIOS = [
     ("revenue_growth", ["revenue", "prev_revenue"], "{prev_revenue}", "({revenue}-{prev_revenue})/{prev_revenue}"),
     ("pat_growth", ["pat", "prev_pat"], "{prev_pat}", "({pat}-{prev_pat})/{prev_pat}"),
     ("debt_to_equity", ["total_debt", "net_worth"], "{net_worth}", "{total_debt}/{net_worth}"),
-    ("roe", ["ronw_pct"], None, "{ronw_pct}/100"),
+    ("roe", ["pat", "net_worth", "prev_net_worth"], "(({net_worth}+{prev_net_worth})/2)", "{pat}/(({net_worth}+{prev_net_worth})/2)"),
     ("roce", ["ebit", "capital_employed"], "{capital_employed}", "{ebit}/{capital_employed}"),
     ("eps", ["pat", "shares"], "{shares}", "{pat}/{shares}"),
     ("post_issue_mcap", ["price", "shares"], None, "{price}*{shares}"),
@@ -70,11 +70,70 @@ def _num(v):
     return float(v) if isinstance(v, Decimal) else v
 
 
+def _interim_sheet(wb, fields) -> None:
+    """Three months ended 30 Jun 2026 beside the fiscal years. Values are the RHP's printed figures (cited); margins are live formulas.
+    The interim column is NOT annualised and no other sheet reads it."""
+    F = {f.name: f for f in fields}
+    ws = wb.create_sheet("Interim")
+    ws.append(["item (INR mn)", "Q1 FY27 (3M to 30 Jun 2026, NOT annualised)", "FY26", "FY25", "FY24", "source (Q1 FY27)", "page", "label"])
+    rows = [("revenue_from_operations", "revenue"), ("ebitda", "EBITDA"), ("restated_pat", "PAT"), ("total_equity", "total equity (point in time)"),
+            ("return_on_net_worth_pct", "RoNW % (as printed; not annualised)")]
+    at = {}
+    for base, label in rows:
+        cells = []
+        for per in ("q1fy27", "fy26", "fy25", "fy24"):
+            f = F.get(f"{base}_{per}")
+            cells.append(_num(f.value) if f is not None and f.value is not None else "MISSING")
+        q = F.get(f"{base}_q1fy27")
+        ws.append([label, *cells, q.doc_id if q is not None and q.value is not None else None, q.page if q is not None and q.value is not None else None,
+                   Label.FACT.value])
+        at[base] = ws.max_row
+    ws.append([])
+    for name, num in (("EBITDA margin (live formula)", "ebitda"), ("PAT margin on revenue (live formula)", "restated_pat")):
+        r = ws.max_row + 1
+        vals = []
+        for col in "BCDE":
+            n, d = f"{col}{at[num]}", f"{col}{at['revenue_from_operations']}"
+            vals.append(f'=IF(AND(ISNUMBER({n}),ISNUMBER({d})),IF({d}>0,{n}/{d},"N/A"),"N/A")')
+        ws.append([name, *vals, None, None, Label.CALC.value])
+        for col in range(2, 6): ws.cell(r, col).number_format = "0.00%"
+    ws.append(["Note: the three-month column is a part-year period; it is shown for information and excluded from every FY calculation.",
+               None, None, None, None, None, None, Label.FACT.value])
+    _finish(ws, {1: 40, 2: 30})
+
+
+def _peers_sheet(wb, fields, peers: list[dict]) -> None:
+    """Peer table of the RHP's Basis for Offer Price (cited values) with live P/E statistics that are checked against the RHP's own."""
+    ws = wb.create_sheet("Peers")
+    ws.append(["company", "basis", "revenue (INR mn)", "face value", "close price 7 Oct 2026", "P/E", "EPS basic", "EPS diluted", "RoNW %", "NAV", "page", "label"])
+    num = lambda v: "NA" if v is None else float(v)
+    for r in peers:
+        ws.append([r["name"], r["basis"], num(r["revenue_inr_mn"]), num(r["face_value"]), num(r["close_price"]), num(r["pe"]), num(r["eps_basic"]),
+                   num(r["eps_diluted"]), num(r["ronw_pct"]), num(r["nav"]), r["page"], Label.FACT.value])
+    if not peers:
+        ws.append(["MISSING: peer table not found in the RHP"]); _finish(ws); return
+    peer_rows = [i for i, r in enumerate(peers, start=2) if r["name"] != "Our Company"]
+    if peer_rows:
+        a, z = min(peer_rows), max(peer_rows)
+        rng = f"F{a}:F{z}"
+        F = {f.name: f for f in fields}
+        ws.append([])
+        for label, fn, key in (("peer P/E highest (live)", "MAX", "industry_pe_highest"), ("peer P/E lowest (live)", "MIN", "industry_pe_lowest"),
+                               ("peer P/E average (live)", "AVERAGE", "industry_pe_average")):
+            r = ws.max_row + 1
+            st = F.get(key)
+            stated = _num(st.value) if st is not None and st.value is not None else "MISSING"
+            ws.append([label, None, None, None, None, f"={fn}({rng})", "RHP states:", stated, f'=IF(ISNUMBER(H{r}),IF(ABS(F{r}-H{r})<0.01,"matches RHP","differs from RHP"),"RHP value missing")',
+                       None, None, Label.CALC.value])
+            ws.cell(r, 6).number_format = "0.00"
+    _finish(ws, {1: 44})
+
+
 def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Decimal | None],
                   scenarios: list[tuple[str, Decimal | None]], limits: dict[str, tuple], tests: list[ComplianceTest],
                   anchor: dict | None, exceptions: list[dict], policy_info: dict | None = None,
                   documents: list[Document] | None = None, trust: dict | None = None,
-                  version_info: dict | None = None) -> dict[str, str]:
+                  version_info: dict | None = None, extras: dict | None = None) -> dict[str, str]:
     """limits: name -> (existing, limit) in INR. Returns map of metric -> formula cell for cross-checking."""
     wb = Workbook(); b = Font(bold=True)
     ws = wb.active; ws.title = "Extracted"
@@ -237,6 +296,8 @@ def write_working(path, fields: list[ExtractedField], fin_inputs: dict[str, Deci
                    "no per-investor allocation list supplied and no registered anchor letter listed the investors; "
                    "register the anchor letter or enter the list through the anchor input", Label.PENDING.value])
     _finish(an, {1: 38, 2: 18, 6: 60})
+    _interim_sheet(wb, fields)
+    _peers_sheet(wb, fields, (extras or {}).get("peers") or [])
     ex = wb.create_sheet("Exceptions"); ex.append(["category", "item", "severity", "detail", "status"])
     for r in exceptions: ex.append([r[h] for h in ("category", "item", "severity", "detail", "status")])
     _finish(ex, {4: 70})

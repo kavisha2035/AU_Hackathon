@@ -25,7 +25,7 @@ INPUT_SOURCES: dict[str, list[str]] = {
     "revenue": ["revenue_from_operations_fy26"], "prev_revenue": ["revenue_from_operations_fy25"],
     "ebitda": ["ebitda_fy26"],
     "pat": ["restated_pat_fy26"], "prev_pat": ["restated_pat_fy25"],
-    "net_worth": ["net_worth_fy26"],
+    "net_worth": ["net_worth_fy26"], "prev_net_worth": ["net_worth_fy25"],
     "total_debt": ["long_term_borrowings_fy26", "short_term_borrowings_fy26"],
     "cash": ["cash_and_bank_balances_fy26"],
     "ebit": ["ebitda_fy26", "-depreciation_and_amortisation_fy26"],
@@ -48,7 +48,7 @@ def _sign(n: str) -> tuple[int, str]:
 DEPS: dict[str, list[str]] = {
     "ebitda_margin": ["ebitda", "revenue"], "pat_margin": ["pat", "total_income"],
     "revenue_growth": ["revenue", "prev_revenue"], "pat_growth": ["pat", "prev_pat"],
-    "debt_to_equity": ["total_debt", "net_worth"], "roe": ["ronw_pct"], "roce": ["ebit", "capital_employed"],
+    "debt_to_equity": ["total_debt", "net_worth"], "roe": ["pat", "net_worth", "prev_net_worth"], "roce": ["ebit", "capital_employed"],
     "eps": ["pat", "shares"],
     "post_issue_mcap": ["price", "shares"],
     "pe": ["post_issue_mcap", "eps"],               # P/E = price / EPS = mcap / pat (same inputs, so same trust)

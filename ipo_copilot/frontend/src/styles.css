@@ -407,7 +407,7 @@ body {
 
 .tag.verified, .tag.pass { background: var(--success-bg); color: var(--success-text); }
 .tag.conflict, .tag.fail { background: var(--danger-bg); color: var(--danger-text); }
-.tag.low_confidence, .tag.conditional, .tag.manual_review { background: var(--warning-bg); color: var(--warning-text); }
+.tag.low_confidence, .tag.conditional, .tag.manual_review, .tag.not_verifiable { background: var(--warning-bg); color: var(--warning-text); }
 .tag.missing { background: #e2e8f0; color: #475569; }
 .tag.corrected, .tag.monitoring { background: var(--info-bg); color: var(--info-text); }
 .tag.not_applicable { background: #f1f5f9; color: #64748b; }

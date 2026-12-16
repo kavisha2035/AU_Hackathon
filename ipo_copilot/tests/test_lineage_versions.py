@@ -28,7 +28,7 @@ def F(name, v, st=V.VERIFIED, doc="rhp-001", page=3, months=12, **kw):
 def full(**over):
     base = [F("revenue_from_operations_fy26", "2000", page=11), F("revenue_from_operations_fy25", "1600", page=11),
             F("ebitda_fy26", "500", page=12), F("restated_pat_fy26", "300", page=10), F("restated_pat_fy25", "250", page=10),
-            F("net_worth_fy26", "1500", page=13), F("total_income_fy26", "2000", page=11), F("return_on_net_worth_pct_fy26", "20", page=13),
+            F("net_worth_fy26", "1500", page=13), F("net_worth_fy25", "1000", page=13), F("total_income_fy26", "2000", page=11), F("return_on_net_worth_pct_fy26", "20", page=13),
             F("price_band_lower", "90", page=1, doc="pb-001"), F("long_term_borrowings_fy26", "100", page=14),
             F("short_term_borrowings_fy26", "50", page=14), F("cash_and_bank_balances_fy26", "80", page=15),
             F("depreciation_and_amortisation_fy26", "70", page=10), F("total_equity_fy26", "1500", page=12),
@@ -68,7 +68,7 @@ def test_chained_calculations_use_mapped_inputs():
     m = by(case_with(full()).metrics())
     assert m["pat_margin"].result == D(300) / D(2000) and m["ebitda_margin"].result == D(500) / D(2000)
     assert m["revenue_growth"].result == (D(2000) - D(1600)) / D(1600)
-    assert m["debt_to_equity"].result == D(150) / D(1500) and m["roe"].result == D("0.2")                  # RHP RoNW (average net worth) / 100
+    assert m["debt_to_equity"].result == D(150) / D(1500) and m["roe"].result == D(300) / D(1250)                  # PAT / average(1500, 1000), unrounded
     mcap = D(100) * D(50)                                   # 5000 INR mn
     assert m["pe"].result == mcap / D(300) and m["price_to_book"].result == mcap / D(1500)
     ev = mcap + D(150) - D(80)                              # mcap -> ev -> ev multiples (two-step chain)
@@ -219,13 +219,13 @@ def test_every_regeneration_creates_a_new_immutable_version(tmp_path):
     c.generate("ann")
     v1 = {n: p.read_bytes() for n, p in c.outputs.items()}; h1 = c.session.snapshot_meta[1]["sha256"]
     assert c.session.version == 1 and (c.root / "v1" / "IPO_Working.xlsx").exists()
-    c.generate("ann")
+    c.inputs["days_blocked"] = c.inputs.get("days_blocked", 0) + 1; c.generate("ann")
     assert c.session.version == 2 and (c.root / "v2" / "IPO_Working.xlsx").exists()
     assert set(c.version_outputs) == {1, 2} and c.version_outputs[1]["IC_Note.docx"].parent.name == "v1"
     assert {n: p.read_bytes() for n, p in c.version_outputs[1].items()} == v1       # v1 files byte-identical after v2
     assert all(p.exists() for p in c.version_outputs[1].values())
     assert c.session.snapshot_meta[1]["sha256"] == h1 and c.session.verify_snapshots() == []
-    c.generate("ann")
+    c.inputs["days_blocked"] = c.inputs.get("days_blocked", 0) + 1; c.generate("ann")
     assert c.session.version == 3 and sorted(c.session.snapshots) == [1, 2, 3]
     assert [h["state"] for h in c.session.history()] == ["superseded_draft", "superseded_draft", "draft"]
     assert [e.version for e in c.session.events if e.action == "new_version_opened"] == [2, 3]
@@ -243,7 +243,7 @@ def test_approved_version_survives_regeneration_as_a_new_draft(tmp_path):
     c = Case("lv", "mainboard", tmp_path / "c"); c.fields = full(); c.session = ReviewSession("lv", c.fields, 1)
     c.generate("ann"); c.session.approve("boss", Role.APPROVER, [])
     assert c.session.status == "approved" and c.session.approvals[1]["by"] == "boss"
-    c.generate("ann")
+    c.inputs["days_blocked"] = c.inputs.get("days_blocked", 0) + 1; c.generate("ann")
     s = c.session
     assert s.version == 2 and s.status == "draft"                                          # new draft, not silently approved
     assert s.approvals == {1: s.approvals[1]} and s.approvals[1]["signed_by"] == ["boss"]  # v1 approval untouched
@@ -268,7 +268,7 @@ def test_diff_works_across_regenerations_including_metrics(tmp_path):
     c.generate("ann")
     c.session.correct("net_worth_fy26", D(1400), "rev", Role.REVIEWER, "restated", citation=dict(doc_id="fs-1", page=2, verified=True))
     c.generate("ann")
-    c.generate("ann")                                                                        # v3: identical to v2
+    c.inputs["days_blocked"] = c.inputs.get("days_blocked", 0) + 1; c.generate("ann")                                                                        # v3: identical to v2
     d12 = {r["field"]: r for r in c.session.diff(1, 2)}
     assert d12["net_worth_fy26"]["before"] == "1500" and d12["net_worth_fy26"]["after"] == "1400"
     assert "metric:price_to_book" in d12 and "metric:debt_to_equity" in d12 and "metric:pe" not in d12
@@ -283,7 +283,7 @@ def test_audit_history_spans_regenerations_with_version_and_source_at_event_time
     c = Case("lv", "mainboard", tmp_path / "c"); c.fields = full(); c.session = ReviewSession("lv", c.fields, 1)
     c.generate("ann")
     c.session.correct("net_worth_fy26", D(1400), "rev", Role.REVIEWER, "restated", citation=dict(doc_id="fs-1", page=2, verified=True))
-    c.generate("ann"); c.generate("ann")
+    c.generate("ann"); c.inputs["days_blocked"] = 1; c.generate("ann")
     rows = c.session.audit_rows(Role.APPROVER)
     assert sorted({r["version"] for r in rows}) == [1, 2, 3]
     assert [r["version"] for r in rows if r["action"] == "regenerate"] == [1, 2, 3]
@@ -308,10 +308,10 @@ def test_approve_requires_regeneration_if_values_changed_without_a_version_bump(
 def test_state_round_trips_with_version_history(tmp_path):
     from app import store
     c = Case("lv", "mainboard", tmp_path / "c"); c.fields = full(); c.session = ReviewSession("lv", c.fields, 1)
-    c.generate("ann"); c.generate("ann"); store.save_case(c)
+    c.generate("ann"); c.inputs["days_blocked"] = 1; c.generate("ann"); store.save_case(c)
     d = store.load_case(c.root)
     assert sorted(d.session.snapshots) == [1, 2] and d.session.verify_snapshots() == [] and sorted(d.version_outputs) == [1, 2]
-    d.generate("ann")
+    d.inputs["days_blocked"] = 9; d.generate("ann")
     assert d.session.version == 3 and (d.root / "v1" / "IPO_Working.xlsx").exists()
 
 
@@ -322,6 +322,8 @@ def test_api_versions_history_diff_and_versioned_downloads(tmp_path, monkeypatch
     assert cl.post("/cases?case_id=vv", headers=H).status_code == 200
     c = main.CASES["vv"]; c.fields = full(); c.session = ReviewSession("vv", c.fields, 1)
     assert cl.post("/cases/vv/generate", headers=H).json()["version"] == 1
+    assert cl.post("/cases/vv/generate", headers=H).json()["version"] == 1       # nothing changed: no new version
+    main.CASES["vv"].inputs["days_blocked"] = 3
     assert cl.post("/cases/vv/generate", headers=H).json()["version"] == 2
     v = cl.get("/cases/vv/versions", headers=H).json()
     assert v["current"] == 2 and v["snapshots"] == [1, 2] and [h["version"] for h in v["history"]] == [1, 2]

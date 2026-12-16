@@ -21,6 +21,7 @@ rules:
   - {rule_id: INDUSTRY_GROUP_MAX, clause: Other limits, clause_ref: "AU Bank Investment Policy, Equity-IPO/FPO/OFS/QIB (mainboard), Other limits, p.40", quote: "concentration to any industry or group should not be more than Rs 50 Crores in terms of allotment", metric: industry_group_exposure_cr, operator: "<=", threshold: 50, unit: INR_cr, verified: true}
   - {rule_id: STOP_LOSS,       clause: Stop Loss, clause_ref: "AU Bank Investment Policy, Stop Loss Limits (Equity-IPO Mainline/SME), p.45", quote: "5% from Acquisition Price", metric: stop_loss_trigger,         threshold: 5, verified: true}
   # Limits below come from the Capital Market Exposure summary (not from a threshold in this file); they still need a policy clause.
+  - {rule_id: RBI_DEFAULTER,       clause: TBD, metric: rbi_defaulter_list,     threshold: "not in RBI defaulter list", verified: false}      # no clause in the supplied extract; reviewer attestation only
   - {rule_id: ISSUER_LIMIT,          clause: TBD, metric: issuer_exposure,        threshold: "from exposure summary", verified: false}
   - {rule_id: ANNUAL_IPO_LIMIT,      clause: TBD, metric: annual_ipo_exposure,    threshold: "from exposure summary", verified: false}
   - {rule_id: CAPMKT_EXPOSURE_LIMIT, clause: TBD, metric: capmkt_exposure,        threshold: "from exposure summary", verified: false}

@@ -167,7 +167,7 @@ def test_ic_note_flags_unverified_calculations_and_keeps_them_out_of_the_narrati
         def draft(self, title, placeholders, context=None, feedback=None):
             Spy.seen.append(list(placeholders)); return "Reviewed."
     sec = {s.key: s for s in build_note("mainboard", c.effective_fields(), mets, [], None, Spy())}
-    lines = {i.text.split(":")[0]: i.text for s in sec.values() for i in s.items}
+    lines = {i.text.split(":")[0].replace("pe (upper band)", "pe"): i.text for s in sec.values() for i in s.items}
     assert "[UNVERIFIED: pat <- restated_pat_fy26 (low confidence)" in lines["pe"]
     assert "via eps" in lines["pe"]
     assert "UNVERIFIED" not in lines.get("roe", "")                      # roe is N/A (missing), not flagged unverified
@@ -178,5 +178,5 @@ def test_ic_note_flags_unverified_calculations_and_keeps_them_out_of_the_narrati
 def test_ic_note_verified_calculation_has_no_flag():
     c = case_with(good())
     sec = {s.key: s for s in build_note("mainboard", c.effective_fields(), c.metrics(), [], None, None)}
-    pe = [i.text for s in sec.values() for i in s.items if i.text.startswith("pe:")][0]
-    assert "UNVERIFIED" not in pe and "[mcap / pat]" in pe
+    pe = [i.text for s in sec.values() for i in s.items if i.text.startswith("pe (upper band):")][0]
+    assert "UNVERIFIED" not in pe and "[mcap at upper band / pat]" in pe

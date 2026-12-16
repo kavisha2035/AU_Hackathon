@@ -26,6 +26,7 @@ class Exposure:                       # from Capital Market Exposure summary (IN
     issuer_limit: Decimal | None = None
     annual_ipo_limit: Decimal | None = None
     capmkt_limit: Decimal | None = None
+    capmkt_limit_note: str = ""       # how the capital-market limit was obtained when it was not entered (DERIVED from the slide)
 
 
 @dataclass
@@ -80,6 +81,11 @@ def policy_info(cfg: dict, uploaded_checksum: str | None) -> dict:
     }
 
 
+def overall_result(reason: str | None) -> str:
+    """COMPLETE: every rule verified. PARTIAL: some rules unverified (only those are blocked). BLOCKED: policy checksum not matched."""
+    return "COMPLETE" if not reason else "BLOCKED" if reason.startswith("policy checksum") else "PARTIAL"
+
+
 def run_all(inp: IPOInputs, scenarios: list[Scenario], exp: Exposure, cfg: dict,
             uploaded_checksum: str | None) -> tuple[list[ComplianceTest], str | None]:
     """Returns (tests, blocked_reason). If blocked, every test is forced to MANUAL_REVIEW."""
@@ -99,10 +105,14 @@ def run_all(inp: IPOInputs, scenarios: list[Scenario], exp: Exposure, cfg: dict,
         mx, al = shares_for(s, price, inp.lot)
         t.append(pe.bank_holding(al, inp.post_issue_shares, s.name, th("BANK_HOLDING_MAX", D(1))))
         ind_lim = th("INDUSTRY_GROUP_MAX", D(50)) * CR
-        t.append(pe.limit_check("INDUSTRY_GROUP_MAX", exp.industry_group_existing, None if al is None else al * price, ind_lim, s.name))
+        alloc_val = None if s.amount is None or not s.multiple else s.amount / s.multiple      # expected allotment = bid / multiple
+        t.append(pe.allotment_limit("INDUSTRY_GROUP_MAX", alloc_val, exp.industry_group_existing, ind_lim, s.name))
         t.append(pe.limit_check("ISSUER_LIMIT", exp.issuer_existing, s.amount, exp.issuer_limit, s.name))
         t.append(pe.limit_check("ANNUAL_IPO_LIMIT", exp.annual_ipo_existing, s.amount, exp.annual_ipo_limit, s.name))
-        t.append(pe.limit_check("CAPMKT_EXPOSURE_LIMIT", exp.capmkt_existing, s.amount, exp.capmkt_limit, s.name))
+        cm = pe.limit_check("CAPMKT_EXPOSURE_LIMIT", exp.capmkt_existing, s.amount, exp.capmkt_limit, s.name)
+        if exp.capmkt_limit_note:
+            cm.note = (cm.note + " " + exp.capmkt_limit_note).strip()
+        t.append(cm)
     for x in t:
         r_ = R.get(x.rule_id, {})
         x.clause = r_.get("clause_ref") or r_.get("clause") or "TBD"     # clause_ref: heading + page as a reader cites it
@@ -111,7 +121,19 @@ def run_all(inp: IPOInputs, scenarios: list[Scenario], exp: Exposure, cfg: dict,
         pe.assert_policy_ok(cfg.get("policy_checksum"), uploaded_checksum, cfg["rules"])
     except pe.PolicyBlocked as e:
         reason = str(e)
+        gated = pe.gated_rules(cfg["rules"]) if not reason.startswith("policy checksum") else None   # None: policy identity unknown, gate all
         for x in t:
-            x.note = f"BLOCKED ({reason}); computed {x.status.value}. {x.note}".strip()
-            x.status = S.MANUAL_REVIEW
+            if gated is None or x.rule_id in gated:      # only unverified rules are blocked; verified rules keep their computed result
+                redacted = gated is not None and pe.is_unresolved(x.clause)
+                if redacted:                             # clause redacted/unknown: show the figure as indicative only, offer no pass/fail
+                    x.note = f"NOT VERIFIABLE (clause redacted in source); indicative, unverified: computed {x.status.value}. {x.note}".strip()
+                    x.actual = None if x.actual is None else f"{x.actual} (indicative, unverified)"
+                    if x.rule_id == "FREE_FLOAT_MIN":        # the 10% in the rule file is not from the supplied policy: no threshold, no verdict
+                        x.threshold = "not stated (clause redacted)"
+                        x.note = ("NOT VERIFIABLE (clause redacted in source); indicative, unverified: figure only, no threshold in the "
+                                  "supplied policy. per sample IC note definition (OFS / post-issue shares)")
+                    x.status = S.NOT_VERIFIABLE
+                else:
+                    x.note = f"BLOCKED ({reason}); computed {x.status.value}. {x.note}".strip()
+                    x.status = S.MANUAL_REVIEW
     return t, reason

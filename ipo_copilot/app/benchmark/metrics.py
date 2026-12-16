@@ -102,7 +102,7 @@ def reference_metrics(v: dict[str, Decimal | None]) -> dict[str, Fraction | None
     return {
         "ebitda_margin": div(g("ebitda"), g("revenue")), "pat_margin": div(g("pat"), g("total_income")),
         "revenue_growth": growth(g("revenue"), g("prev_revenue")), "pat_growth": growth(g("pat"), g("prev_pat")),
-        "debt_to_equity": div(g("total_debt"), g("net_worth")), "roe": div(g("ronw_pct"), None if g("ronw_pct") is None else Fraction(100)),
+        "debt_to_equity": div(g("total_debt"), g("net_worth")), "roe": div(g("pat"), None if g("net_worth") is None or g("prev_net_worth") is None else (g("net_worth") + g("prev_net_worth")) / 2),
         "roce": div(g("ebit"), g("capital_employed")), "eps": div(g("pat"), g("shares")),
         "pe": div(mcap, g("pat")), "price_to_book": div(mcap, g("net_worth")),
         "ev_to_ebitda": div(ev, g("ebitda")), "ev_to_sales": div(ev, g("revenue")),
@@ -135,6 +135,19 @@ def numerical_accuracy(metrics: list[CalculatedMetric], inputs: dict[str, Decima
                 f"{ok}/{len(metrics)} metrics match" + (" reference+sample" if sample else " reference only (no sample supplied)") + note, rows)
 
 
+def fold_rows(res: Result, extra: list[dict], label: str) -> Result:
+    """Add hand-verified expectation rows to a criterion: the score becomes matches / (existing checks + these)."""
+    if not extra or res.score is None:
+        return res
+    total_rows = [r for r in res.rows]
+    n_old = len(total_rows)
+    ok_old = round(res.score / 100 * n_old) if n_old else 0
+    ok_new = sum(1 for r in extra if r.get("match"))
+    n = n_old + len(extra)
+    return _res(res.criterion, (ok_old + ok_new) / n * 100,
+                f"{res.detail}; plus {ok_new}/{len(extra)} {label}", total_rows + extra)
+
+
 # 3. Source traceability ---------------------------------------------------------------------
 def traceability(fields: list[ExtractedField], metrics: list[CalculatedMetric],
                  page_text: Callable[[str, int], str | None]) -> Result:
@@ -149,7 +162,9 @@ def traceability(fields: list[ExtractedField], metrics: list[CalculatedMetric],
             reason = "no file/page"
         else:
             txt = page_text(f.doc_id, f.page)
-            if txt is None:
+            if (f.excerpt or "").startswith("DERIVED (CALC)"):
+                reason = None                  # computed in code; the excerpt names each input with its document and page
+            elif txt is None:
                 reason = "cited page unavailable"
             elif not isinstance(f.value, Decimal) and not isinstance(f.value, str):
                 reason = "unsupported value type"
@@ -190,13 +205,13 @@ def policy_coverage(tests, scenario_names: list[str], blocked: str | None,
 # dependency of each rule on inputs, for the missing-input mutation test
 DEPENDS = {
     "price_lo": ["MIN_MCAP"], "price_hi": ["MIN_MCAP", "STOP_LOSS", "BANK_HOLDING_MAX"],
-    "post_issue_shares": ["MIN_MCAP", "FREE_FLOAT_MIN", "BANK_HOLDING_MAX"], "public_shares": ["FREE_FLOAT_MIN"],
+    "post_issue_shares": ["MIN_MCAP", "FREE_FLOAT_MIN", "BANK_HOLDING_MAX"], "ofs_shares": ["FREE_FLOAT_MIN"], "lot": ["BANK_HOLDING_MAX"],
     "pats": ["PROFITABILITY"], "ratings": ["CREDIT_RATING"],
 }
 EXPOSURE_DEPENDS = {"issuer_existing": "ISSUER_LIMIT", "issuer_limit": "ISSUER_LIMIT",
                     "annual_ipo_existing": "ANNUAL_IPO_LIMIT", "annual_ipo_limit": "ANNUAL_IPO_LIMIT",
                     "capmkt_existing": "CAPMKT_EXPOSURE_LIMIT", "capmkt_limit": "CAPMKT_EXPOSURE_LIMIT",
-                    "industry_group_existing": "INDUSTRY_GROUP_MAX"}
+                    }   # industry_group_existing is optional: the Rs 50 cr limit is tested on the expected allotment alone (the row says existing exposure was not entered)
 
 
 def missing_input_mutation(inputs, scenarios, exposure, run_all, cfg) -> list[str]:

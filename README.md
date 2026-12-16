@@ -14,9 +14,9 @@ Outputs per version: `IPO_Working.xlsx` (live formulas), IC Note (`.docx` + `.pd
 
 ## Status (read this first)
 
-Built and tested end to end on a synthetic RHP, and **extraction has been run on the real Tonbo RHP** (554 pages, no PDF outline) against the hand-labelled gold set: 8 of 8 scored fields match with deterministic rules only, no LLM. The rest of the Tonbo pack (anchor letter, NSE pages, rating, exposure slide, scanned policy extract) has also been run (`ipo_copilot/benchmark/uc2_pack/RESULTS.md`); nothing has been run with a live LLM. Known gaps:
+Built and tested end to end on a synthetic RHP, and **extraction has been run on the real Tonbo RHP** (554 pages, no PDF outline) against the hand-labelled gold set: 8 of 8 scored fields match with deterministic rules only, no LLM. The rest of the Tonbo pack (anchor letter, NSE pages, rating, exposure slide, scanned policy extract) has also been run (`ipo_copilot/benchmark/uc2_pack/RESULTS.md`); nothing has been run with a live LLM. The UC2 benchmark (`ipo_copilot/benchmark/uc2_pack/spec.yaml`, results in `RESULTS.md`) measures all seven criteria and passes them, with the productivity baseline a labelled estimate. Known gaps:
 
-- Policy rules in `config/policy/rules.yaml`: 6 of 10 are encoded from the supplied scanned, redacted policy extract (the policy's own heading, page via `clause_ref`, verbatim `quote`) and verified against its OCR text; the checksum of that extract is recorded. The extract states no policy version or date, and the lines for free float, single-issuer, annual IPO and capital-market-exposure limits are blacked out, so those four rules stay `TBD`/unverified. Until every rule is verified every policy result stays MANUAL_REVIEW (the computed value is still shown in the note).
+- Policy rules in `config/policy/rules.yaml`: 6 of 10 are encoded from the supplied scanned, redacted policy extract (the policy's own heading, page via `clause_ref`, verbatim `quote`) and verified against its OCR text; the checksum of that extract is recorded. The extract states no policy version or date, and the lines for free float, single-issuer, annual IPO and capital-market-exposure limits are blacked out, so those four rules stay `TBD`/unverified. The gate blocks only the unverified rules: verified rules keep their computed PASS/FAIL, and a rule whose clause is redacted (free float, RBI defaulter, single-issuer, annual IPO, capital-market exposure) shows **NOT VERIFIABLE (clause redacted in source)** with the figure marked "indicative, unverified" and no pass/fail. The overall policy result is PARTIAL while any rule is unverified (BLOCKED only if the policy checksum does not match). The 10% free-float figure is not in the supplied policy, so no threshold is shown for it. The capital-market limit uses the bank net worth entered under Bank parameters; if none is entered it is shown as DERIVED from the exposure slide (exposure / utilisation % x internal limit %) and labelled as not stated.
 - Readers now exist for the anchor letter (per-investor table, reconciled to the letter's own totals), NSE issue-information/security-parameter pages (`market_snapshot`), rating rationales, and the exposure slide (`.pptx`). Price-band advertisements are OCR-only and low quality. Exposure, ratings and anchor allocations can still be entered through `PUT /cases/{id}/exposure`, `/ratings`, `/anchor` (a person's entry is never overwritten by a document).
 - Section index: PDF outline if present, else the printed contents page (printed page numbers are converted to PDF pages), else a heading scan. Per-period fields (restated PAT) read their column from the table header (FY24, FY 2024, 2023-24, "March 31, 2024"); a part-year column such as "period ended June 30, 2026" is never taken for a fiscal year. Statements without ruling lines (as in the Tonbo RHP) are read from text rows. If a header is missing or ambiguous the parsers abstain rather than guess; set `col:` to force a column.
 - The field catalogue now has 208 fields (9 original + 13 issue/capital-structure fields + 62 financial line items x 3 fiscal years, read from the RHP summary financials). On the real Tonbo RHP, 199 of the new/extended labelled fields match; those labels were transcribed by the AI assistant from the RHP and are marked `reviewed: false`, so they are reported separately from the human-labelled headline score until a person reviews them. Cells the RHP prints as `-` (nil) stay MISSING rather than becoming 0. Only the summary-financials statements are covered; segment, ratio and notes-level figures are not. `public_shareholding_post_issue` still has no checkable gold value (48,939,500 does not appear in the RHP).
@@ -47,7 +47,7 @@ cd frontend
 npm install
 ```
 
-`pyproject.toml` lists `sqlalchemy` and `psycopg` for the planned Postgres store; they are not used yet.
+Storage is JSON on disk (`data/cases/<id>/state.json`); there is no database. OCR is the local RapidOCR engine (no PaddleOCR, no cloud OCR). OCR output is cached by the sha256 of each rendered page image under `data/ocr_cache/`, so re-extracting the same scans is near-instant (`IPO_OCR_CACHE=off` disables it).
 
 ## Run
 
@@ -104,7 +104,7 @@ Rules that hold regardless of settings:
 python -m pytest -q
 ```
 
-About 380 tests cover calc, policy, ingest, extraction, validation, review/audit, API, benchmark and the LLM wiring (with fakes). If pytest fails loading unrelated plugins in a crowded global environment, use `python -m pytest -q -p no:cacheprovider --disable-plugin-autoload`.
+390 tests pass (`python -m pytest`, 2026-12-16) and cover calc, policy, ingest, extraction, validation, review/audit, API, benchmark and the LLM wiring (with fakes). If pytest fails loading unrelated plugins in a crowded global environment, use `python -m pytest -q -p no:cacheprovider --disable-plugin-autoload`.
 
 ## Benchmark
 
@@ -130,6 +130,15 @@ Gold labels come from a workbook: `python -m app.benchmark.gold_import Gold.xlsx
 | `config/policy/rules.yaml` | Versioned policy rules; must be human-verified and checksummed |
 
 If the real RHP's table-of-contents titles differ from `rhp_section` values (for example "Our Business", "Risk Factors"), update them or the section comes back as not found.
+
+## Confidential data and known limitations
+
+- The bank's policy extract and Capital Market Exposure summary are CONFIDENTIAL inputs. They are read locally, are never placed in an LLM prompt, are masked by role, and the files that hold them (`usecase 2_IPO Working Note/`, `data/`, `config/users.yaml`, the demo case state) are **not committed**. Outputs that contain exposure figures can only be downloaded by a role cleared for them.
+- Policy: four rule lines are blacked out in the supplied extract, and it states no policy version or date; those rules are NOT VERIFIABLE until the unredacted clause is supplied. RBI defaulter status is a reviewer attestation only. Net worth of the bank is not in any document; enter it under Bank parameters.
+- Sample IPO Working differences that are definitions, not errors: the sample's P/B of 2.65x adds the offer-for-sale issue size to the net-worth denominator (the IC note shows it as a labelled comparison line only), its net worth and promoter holding differ from the RHP's.
+- AIF and NBFC anchor allocations stay MISSING: the anchor letter has no category column, and a category is only taken when an investor's own name states it.
+- Interim figures (three months to 30 Jun 2026) are shown "not annualised" and never enter FY calculations.
+- First extraction of scanned documents is slow (local OCR, minutes per large page); later runs read the page cache. Excel formulas were checked with a Python evaluator, not opened in Excel. No LLM has been run against a live API. Authentication is a prototype (no SSO/MFA).
 
 ## Layout
 

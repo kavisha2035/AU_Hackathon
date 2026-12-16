@@ -54,6 +54,39 @@ def unlocked(cfg: dict) -> dict:
     return c
 
 
+def expected_metric_rows(spec: dict, fin: dict) -> list[dict]:
+    """Hand-verified metric values (spec `expected_metrics`): recomputed by the system from the spec's inputs (plus any per-entry override)."""
+    from app.calc.financials import standard_pack
+    rows = []
+    for e in spec.get("expected_metrics", []):
+        v = {**fin, **{k: _d(x) for k, x in (e.get("inputs") or {}).items()}}
+        m = next((x for x in standard_pack(v, e.get("period", spec.get("period", "FY26"))) if x.metric == e["metric"]), None)
+        want = _d(e["value"]); tol = _d(e.get("tol", "0.00005"))
+        ok = m is not None and m.result is not None and abs(m.result - want) <= tol
+        rows.append(dict(metric=e["metric"], period=e.get("period", spec.get("period")), system=None if m is None else m.result, expected=want,
+                         match=ok, source=e.get("source")))
+    return rows
+
+
+def expected_policy_rows(spec: dict, tests, scenarios, price, pol_in) -> list[dict]:
+    """Hand-verified policy figures: share counts for each scenario (spec `expected_shares`) and text that must appear in a rule's result."""
+    from app.policy.runner import shares_for
+    rows = []
+    for name, e in (spec.get("expected_shares") or {}).items():
+        s = next((x for x in scenarios if x.name == name), None)
+        mx, al = shares_for(s, price, pol_in.lot) if s and pol_in else (None, None)
+        val = None if al is None or price is None else al * price / D(10) ** 7
+        rows.append(dict(rule="SHARES", scenario=name, expected=e, system=dict(max_shares=mx, allotment_shares=al, allotment_value_cr=val),
+                         match=mx == _d(e["max_shares"]) and al == _d(e["allotment_shares"]) and val is not None
+                         and abs(val - _d(e["allotment_value_cr"])) < D("0.005")))
+    for e in spec.get("expected_policy", []):
+        t = next((x for x in tests if x.rule_id == e["rule"] and (e.get("scenario") is None or x.scenario == e["scenario"])), None)
+        ok = t is not None and e["contains"] in (t.actual or "") and (e.get("status") is None or t.status.value == e["status"])
+        rows.append(dict(rule=e["rule"], scenario=e.get("scenario"), expected=e["contains"], system=None if t is None else t.actual,
+                         status=None if t is None else t.status.value, match=ok))
+    return rows
+
+
 def run(spec_path: Path, out: Path, manual_minutes=None, review_minutes=None, use_llm=False) -> list[M.Result]:
     """use_llm=True runs extraction + narrative with the LLMs from llm_factory (env-configured; public docs only).
     Raises if requested but not configured, so a 'with LLM' result is never really a no-LLM one."""
@@ -79,7 +112,7 @@ def run(spec_path: Path, out: Path, manual_minutes=None, review_minutes=None, us
     case.extract(extractor)                              # None => table parser only
     ex = spec.get("exposure", {}); case.exposure = Exposure(**{k: _d(v) for k, v in ex.items()})
     case.ratings = [Rating(**r) for r in spec.get("ratings", [])]
-    case.scenarios = [Scenario(s["name"], _d(s.get("amount"))) for s in spec.get("scenarios", [])]
+    case.scenarios = [Scenario(s["name"], _d(s.get("amount")), _d(s.get("multiple"))) for s in spec.get("scenarios", [])]
     tests = case.run_policy()
     fin = {k: _d(v) for k, v in spec.get("fin_inputs", {}).items()}
     from app.calc.financials import standard_pack
@@ -87,7 +120,8 @@ def run(spec_path: Path, out: Path, manual_minutes=None, review_minutes=None, us
     flds = case.effective_fields()
     case.generate("benchmark")                           # files: deterministic content only
     # scored note: narrative drafted once here (not twice), timed as part of system_seconds
-    secs = build_note(case.ipo_type, flds, metrics, tests, None, narrator, context_for=case.context_for)
+    secs = build_note(case.ipo_type, flds, metrics, tests, None, narrator, context_for=case.context_for, extras=case.rhp_extras,
+                      exposure=case.exposure_stated, proposal=case._proposal_rows())
     system_seconds = time.perf_counter() - t0
 
     pages = {}
@@ -103,9 +137,12 @@ def run(spec_path: Path, out: Path, manual_minutes=None, review_minutes=None, us
     # mutation test needs complete inputs: build from the spec's own values, not from partially extracted fields
     pol_in = IPOInputs(_d(spec["policy_inputs"].get("price_lo")), _d(spec["policy_inputs"].get("price_hi")),
                        _d(spec["policy_inputs"].get("post_issue_shares")), _d(spec["policy_inputs"].get("public_shares")),
-                       [_d(x) for x in spec["policy_inputs"].get("pats", [])], case.ratings) if spec.get("policy_inputs") else None
+                       [_d(x) for x in spec["policy_inputs"].get("pats", [])], case.ratings,
+                       _d(spec["policy_inputs"].get("lot")), _d(spec["policy_inputs"].get("ofs_shares"))) if spec.get("policy_inputs") else None
     leaks = M.missing_input_mutation(pol_in, case.scenarios, case.exposure, run_all, unlocked(load_rules())) if pol_in else ["no policy_inputs in spec: mutation test not run"]
 
+    exp_num = expected_metric_rows(spec, fin)
+    exp_pol = expected_policy_rows(spec, tests, case.scenarios, _d((spec.get("policy_inputs") or {}).get("price_hi")), pol_in)
     results = [
         M.extraction_accuracy(gold, flds) if gold else M.Result("extraction_accuracy", None, None, "no gold set in spec", []),
         M.numerical_accuracy(metrics, fin, load_sample_cells(spec.get("sample_working"), base)) if spec.get("fin_inputs")
@@ -117,6 +154,8 @@ def run(spec_path: Path, out: Path, manual_minutes=None, review_minutes=None, us
         M.productivity(manual, system_seconds, review, unsourced),
         M.usability_audit(flds),
     ]
+    results[1] = M.fold_rows(results[1], exp_num, "hand-verified expected values")
+    results[3] = M.fold_rows(results[3], exp_pol, "hand-verified policy figures")
     write_reports(results, out, spec_path.name, "with LLM" if use_llm else "no LLM (deterministic only)")
     shutil.rmtree(work, ignore_errors=True)
     return results

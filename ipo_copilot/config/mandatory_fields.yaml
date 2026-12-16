@@ -204,7 +204,8 @@ fields:
      sources: {prospectus: ['Bid Lot\s*{num} Equity Shares'], price_band_ad: ['MINIMUM OF {num} EQUITY SHARES OF FACE VALUE'],
                 market_snapshot: ['Bid Lot {num} Equity Shares', 'Lot size {num} Equity Shares']}}
   - {name: employee_discount_per_share, group: issue, critical: false, type: number, unit: INR, first_pages: 120, aliases: ['employee discount'],
-     sources: {prospectus: ['A discount of {cur}{num} per Equity Share (?:was|is) offered to Eligible Employees Bidding in the Employee Reservation Portion']}}
+     sources: {prospectus: ['A discount of {cur}{num} per Equity Share (?:was|is) offered to Eligible Employees Bidding in the Employee Reservation Portion'],
+               market_snapshot: ['Discount\s*{cur}{num} per (?:Equity )?Share (?:offered )?to Eligible Employees']}}
   - {name: premium_per_share, group: issue, critical: false, type: number, unit: INR, aliases: ['premium per equity share'],
      sources: {prospectus: ['INCLUDING A PREMIUM OF {cur}{num} PER EQUITY SHARE']}}
   - {name: net_offer_shares, group: issue, critical: false, type: number, unit: shares, aliases: ['net offer'],

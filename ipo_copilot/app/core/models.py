@@ -28,6 +28,7 @@ class Label(str, Enum):
 class CheckStatus(str, Enum):
     PASS = "pass"; FAIL = "fail"; CONDITIONAL = "conditional"
     MANUAL_REVIEW = "manual_review"; MONITORING = "monitoring"
+    NOT_VERIFIABLE = "not_verifiable"      # the rule's clause is redacted/unknown in the supplied policy: no pass/fail is offered
 
 
 class Document(BaseModel):

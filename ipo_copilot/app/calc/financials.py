@@ -36,7 +36,7 @@ def ratio(metric, num, den, formula, unit="ratio", period=None, allow_negative_d
 
 # flow inputs each metric uses; margins need the same period length, return/multiple metrics need a full year
 _FLOWS = {"ebitda_margin": ["ebitda", "revenue"], "pat_margin": ["pat", "total_income"]}
-_ANNUAL = {"roe": ["ronw_pct"], "pe_lower_band": ["pat"], "mcap_to_sales": ["revenue"], "roce": ["ebit"], "eps": ["pat"], "pe": ["pat"], "ev_to_ebitda": ["ebitda"], "ev_to_sales": ["revenue"]}
+_ANNUAL = {"roe": ["pat"], "pe_lower_band": ["pat"], "mcap_to_sales": ["revenue"], "roce": ["ebit"], "eps": ["pat"], "pe": ["pat"], "ev_to_ebitda": ["ebitda"], "ev_to_sales": ["revenue"]}
 
 
 def _check_periods(out: list[CalculatedMetric], months: dict) -> None:
@@ -73,13 +73,14 @@ def standard_pack(v: dict[str, Decimal | None], period: str, months: dict[str, i
     g = v.get
     mo = months or {}
     gm = (lambda k: mo.get(k)) if months is not None else (lambda k: 12)
+    avg_nw = None if g("net_worth") is None or g("prev_net_worth") is None else (g("net_worth") + g("prev_net_worth")) / 2   # unrounded
     out = [
         ratio("ebitda_margin", g("ebitda"), g("revenue"), "ebitda / revenue", period=period),
         ratio("pat_margin", g("pat"), g("total_income"), "pat / total_income", period=period),
         growth_yoy("revenue_growth", g("revenue"), g("prev_revenue"), gm("revenue"), gm("prev_revenue"), period=period),
         growth_yoy("pat_growth", g("pat"), g("prev_pat"), gm("pat"), gm("prev_pat"), period=period),
         ratio("debt_to_equity", g("total_debt"), g("net_worth"), "total_debt / net_worth", period=period),
-        ratio("roe", g("ronw_pct"), None if g("ronw_pct") is None else D(100), "ronw_pct / 100", period=period),   # RHP RoNW, average net worth
+        ratio("roe", g("pat"), avg_nw, "pat / average_net_worth", period=period),
         ratio("roce", g("ebit"), g("capital_employed"), "ebit / capital_employed", period=period),
         ratio("eps", g("pat"), g("shares"), "pat / post_issue_shares", "INR", period),
     ]
@@ -96,8 +97,13 @@ def standard_pack(v: dict[str, Decimal | None], period: str, months: dict[str, i
               "mcap_floor / pat", "x", period),
     ]
     for m in out:
+        if m.metric == "pe":
+            m.formula = "mcap at upper band / pat"
+        if m.metric == "pe_lower_band":
+            m.formula = "mcap at lower band / pat"
         if m.metric == "roe":
-            m.formula = "RHP return on net worth (average net worth) / 100"
+            m.formula = "pat / average(net_worth, prev_net_worth)"
+            m.inputs = {"pat": g("pat"), "net_worth": g("net_worth"), "prev_net_worth": g("prev_net_worth")}
     if months is not None:
         _check_periods(out, months)
     for m in out:                       # lineage: record the raw inputs for exception visibility

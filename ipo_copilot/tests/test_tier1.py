@@ -7,13 +7,13 @@ from app.policy import engine as pe
 from app.policy.runner import Scenario, shares_for
 
 V = {"revenue": D(3626), "pat": D("508.8"), "total_income": D(3700), "ronw_pct": D("9.75"), "shares": D("57.2821"),
-     "price": D(700), "price_lo": D(665), "net_worth": D(5531)}
+     "price": D(700), "price_lo": D(665), "net_worth": D("5531.59"), "prev_net_worth": D("4901.38")}
 
 
 def test_metric_definitions():
     m = {x.metric: x for x in standard_pack(V, "FY26")}
     assert m["pat_margin"].result == D("508.8") / D(3700)                       # PAT / total income
-    assert m["roe"].result == D("0.0975") and "RHP" in m["roe"].formula          # RHP RoNW, average net worth
+    assert m["roe"].result == D("508.8") / ((D("5531.59") + D("4901.38")) / 2) and "average" in m["roe"].formula   # unrounded
     assert m["mcap_to_sales"].result == D(700) * D("57.2821") / D(3626)
     assert m["pe_lower_band"].result == D(665) * D("57.2821") / D("508.8")
     assert standard_pack({**V, "total_income": None}, "FY26")[1].result is None  # missing stays missing

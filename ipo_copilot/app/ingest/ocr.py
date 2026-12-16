@@ -67,12 +67,14 @@ class Engine(Protocol):
 
 
 _engine: Engine | None = None
+_installed = False          # True when a caller installed the engine (tests): such output is never cached
 
 
 def set_engine(engine: Engine | None) -> None:
     """Install an engine (tests, or a site-specific one). None restores the default lookup."""
-    global _engine
+    global _engine, _installed
     _engine = engine
+    _installed = engine is not None
 
 
 def _rapid_engine() -> Engine:
@@ -166,13 +168,40 @@ def build_tables(rows: list[list[OCRLine]], page_w: float) -> list[list[list[str
     return tables
 
 
+def _cache_dir():
+    import os
+    from pathlib import Path
+    if os.environ.get("IPO_OCR_CACHE", "on").lower() == "off" or _installed:     # an installed (test) engine is never cached
+        return None
+    return Path(os.environ.get("IPO_OCR_CACHE_DIR", "data/ocr_cache"))
+
+
+def _cached(png: bytes, engine) -> list[OCRLine]:
+    """Raw engine output keyed by the sha256 of the rendered page image: the same scan is read once, then loaded from disk.
+    Local only (the cache holds the page text, so it lives under data/, which is not committed)."""
+    import hashlib, json
+    d = _cache_dir()
+    if d is None:
+        return engine(png)
+    f = d / (hashlib.sha256(png).hexdigest() + ".json")
+    if f.exists():
+        try:
+            return [OCRLine(**x) for x in json.loads(f.read_text(encoding="utf-8"))]
+        except (ValueError, TypeError):
+            pass                                                   # unreadable cache entry: read the page again
+    lines = engine(png)
+    d.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps([vars(l) for l in lines]), encoding="utf-8")
+    return lines
+
+
 def read_page(png: bytes, page: int, page_w: float, with_tables: bool = True,
               threshold: float | None = None) -> OCRResult:
     """OCR one page image. Raises an OCRError subclass unless the text is trustworthy."""
     thr = min_confidence() if threshold is None else threshold
     engine = get_engine()                      # may raise OCRUnavailableError
     try:
-        lines = engine(png)
+        lines = _cached(png, engine)
     except OCRError:
         raise
     except Exception as e:

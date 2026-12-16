@@ -8,7 +8,7 @@ from app.calc.anchor import analyse
 from app.calc.financials import standard_pack
 from app.calc.provenance import DEPS, annotate, input_months, input_trust, input_values, node_lineage
 from datetime import datetime, timezone
-from app.core.models import AuditEvent, ComplianceTest, ExtractedField, Role
+from app.core.models import AuditEvent, ComplianceTest, ExtractedField, Role, ValidationStatus as V
 from app.extract.extractor import extract_all, load_fields
 from app.extract.multidoc import extract_external
 from app.extract.llm import LLMClient
@@ -60,8 +60,11 @@ class Case:
     ocr_notes: list[str] = field(default_factory=list)    # pages that needed OCR and could not be read
     doc_notes: list[str] = field(default_factory=list)    # registered documents a structured reader could not use (shown as exceptions)
     inputs: dict = field(default_factory=dict)            # reviewer inputs: tech_led, rbi_defaulter, bank (cr), grey_market_premium, days_blocked, as_of_date
+    anchor_first_page: int | None = None                  # page of the first anchor allocation row (citation for derived anchor fields)
     anchor_source: str | None = None                      # doc_id the anchor allocation list was read from (None = entered by a person)
     anchor_checks: list[str] = field(default_factory=list)  # the anchor letter's own reconciliation (empty = rows add up to its totals)
+    generated_context: dict = field(default_factory=dict)  # str(version) -> digest of everything outputs depend on beyond the field snapshot
+    generate_unchanged: bool = False                       # last generate() returned the existing outputs (nothing had changed)
     rhp_extras: dict = field(default_factory=dict)        # RHP heading lines / BRLMs / objects / peer table (app.extract.rhp_tables)
     exposure_stated: dict = field(default_factory=dict)   # percentages/amount stated on the exposure slide (CONFIDENTIAL; not masked by field)
 
@@ -101,9 +104,54 @@ class Case:
         self.doc_observations = doc_obs
         self.conflicts, _ = reconcile([k for k in self.conflicts if k.field not in {o.field for o in doc_obs}],
                                       detect(self.observations + doc_obs))
-        self.session = ReviewSession(self.case_id, self.fields, self.approvals_required)
         self._read_structured_documents(P)
+        self._derive_fields()
+        self.session = ReviewSession(self.case_id, self.fields, self.approvals_required)
         return self.fields
+
+    def _derive_fields(self) -> None:
+        """Fields the documents imply but do not print, computed in code from cited inputs (never overwrites an extracted value, never
+        runs on a missing input). Each carries its inputs and their pages in the excerpt, so the Fields view shows them as DERIVED (CALC)."""
+        F = {f.name: f for f in self.fields}
+        good = (V.VERIFIED, V.CORRECTED)
+        have = lambda *n: all(F.get(k) is not None and isinstance(F[k].value, Decimal) and F[k].status in good for k in n)
+        ref = lambda k: f"{k} = {F[k].value:,.0f} ({F[k].doc_id} p{F[k].page})"
+
+        def put(name, value, first, rule, parts, unit=None):
+            f = F.get(name)
+            if f is None or f.value is not None or f.status == V.NOT_APPLICABLE:
+                return
+            f.value, f.status, f.confidence, f.doc_id, f.page = value, V.VERIFIED, 0.97, F[first].doc_id, F[first].page
+            f.unit = unit or f.unit
+            f.excerpt = f"DERIVED (CALC) {rule}: " + "; ".join(parts)
+        if have("qib_portion_excl_anchor_shares", "anchor_shares"):
+            put("qib_portion_shares", F["qib_portion_excl_anchor_shares"].value + F["anchor_shares"].value, "anchor_shares",
+                "QIB excluding anchor + anchor shares", [ref("qib_portion_excl_anchor_shares"), ref("anchor_shares")])
+        if have("offer_for_sale_shares", "employee_reservation_shares"):
+            net = F["offer_for_sale_shares"].value - F["employee_reservation_shares"].value
+            parts = [ref("offer_for_sale_shares"), ref("employee_reservation_shares")]
+            if have("qib_portion_shares", "nii_portion_shares", "retail_portion_shares"):
+                cat = F["qib_portion_shares"].value + F["nii_portion_shares"].value + F["retail_portion_shares"].value
+                parts.append(f"check: QIB + NII + retail = {cat:,.0f} ({'equal' if cat == net else 'differs by ' + format(cat - net, ',.0f')})")
+                if abs(cat - net) > 1:
+                    self.doc_notes.append(f"net_offer_shares derived as {net:,.0f} but QIB + NII + retail = {cat:,.0f}")
+            put("net_offer_shares", net, "offer_for_sale_shares", "offer for sale - employee reservation", parts)
+        if self.anchor_allocs and self.anchor_source and F.get("anchor_investors") is not None and F["anchor_investors"].value is None:
+            f = F["anchor_investors"]
+            f.value, f.status, f.confidence, f.doc_id, f.page = Decimal(len(self.anchor_allocs)), V.VERIFIED, 0.97, self.anchor_source, self.anchor_first_page
+            f.excerpt = f"DERIVED (CALC) count of investor rows in the anchor allocation table ({self.anchor_source}); rows total {sum(a.shares for a in self.anchor_allocs):,.0f} shares"
+        # AIF / NBFC: only investors whose own name states the category; the letter has no category column, so none is guessed
+        import re
+        for name, rx in (("anchor_alloc_aif_shares", r"\bAIF\b|alternative investment fund"), ("anchor_alloc_nbfc_shares", r"\bNBFC\b|non[- ]banking financial")):
+            f = F.get(name)
+            if f is None or f.value is not None or not self.anchor_allocs:
+                continue
+            hit = [a for a in self.anchor_allocs if re.search(rx, a.investor, re.I)]
+            if hit:
+                f.value, f.status, f.confidence, f.doc_id, f.page = Decimal(sum(a.shares for a in hit)), V.VERIFIED, 0.97, self.anchor_source, self.anchor_first_page
+                f.excerpt = f"DERIVED (CALC) sum of {len(hit)} anchor rows whose name states the category ({self.anchor_source})"
+            else:
+                f.excerpt = f"no anchor investor in {self.anchor_source} is stated as this category; the letter has no category column, so nothing is assumed"
 
     def _read_structured_documents(self, P=None) -> None:
         """Documents that are tables, not prose: the anchor letter (per-investor allocation), the rating rationale and the exposure
@@ -132,6 +180,7 @@ class Case:
                     elif self.anchor_source in (None, d.doc_id):
                         self.anchor_allocs = [Allocation(a["investor"], a["category"], a["shares"], a["amount"]) for a in to_allocations(L)]
                         self.anchor_source = d.doc_id
+                        self.anchor_first_page = L.rows[0].page if L.rows else None
                 elif d.doc_type == "rating_rationale":
                     found = parse_rating(read_pages(path))
                     if not found:
@@ -163,6 +212,15 @@ class Case:
         nw = (self.inputs.get("bank") or {}).get("net_worth_cr")
         if e.capmkt_limit is None and pct is not None and nw is not None:
             e.capmkt_limit = Decimal(str(nw)) * Decimal(pct) / 100 * Decimal(10) ** 7
+            e.capmkt_limit_note = f"Limit = {pct}% x bank net worth {nw} cr entered under Bank parameters."
+        elif e.capmkt_limit is None and pct is not None:
+            util = next((r.get("utilisation_pct") for r in self.exposure_stated.get("rows", []) if r.get("utilisation_pct")), None)
+            amt = self.exposure_stated.get("exposure_inr_cr")
+            if util and amt is not None:
+                lim = Decimal(amt) / Decimal(util) * Decimal(pct)          # crore: exposure / utilisation% x internal limit%
+                e.capmkt_limit = lim * Decimal(10) ** 7
+                e.capmkt_limit_note = (f"Limit {lim:,.2f}cr DERIVED from slide utilisation ({amt} cr / {util}% x {pct}%), "
+                                       "net worth not stated; not a stated limit.")
         return e
 
     def effective_fields(self) -> list[ExtractedField]:
@@ -231,7 +289,7 @@ class Case:
 
     def has_confidential(self) -> bool:
         from app.core.models import Confidentiality as C
-        return any(v is not None for v in vars(self.exposure).values()) or \
+        return any(v not in (None, "") for v in vars(self.exposure).values()) or \
             any(d.confidentiality == C.CONFIDENTIAL for d in self.registry.docs.values())
 
     def tests_for(self, role: Role) -> list[ComplianceTest]:
@@ -283,8 +341,17 @@ class Case:
         if not self.tests and self.session is not None:
             self.run_policy()          # deterministic checks; blocked/manual-review results are shown, never skipped silently
         mets = self.metrics()
+        recs = [_metric_record(m) for m in mets]
+        ctx = self._context_digest(llm)
+        cur = self.session.version
+        self.generate_unchanged = False
+        if cur in self.session.snapshots and cur in self.version_outputs and self.generated_context.get(str(cur)) == ctx \
+                and self.session._meta().get(cur, {}).get("sha256") == self.session._digest(self.session._current_snap(), recs):
+            self.generate_unchanged = True        # same snapshot, same inputs: no new version, no new files
+            self.outputs = dict(self.version_outputs[cur])
+            return self.outputs
         # every call freezes a NEW version (snapshot of fields + calculated metrics); earlier drafts and approved versions are kept
-        self.session.regenerate(actor, role, [_metric_record(m) for m in mets])
+        self.session.regenerate(actor, role, recs)
         v = self.session.version
         snap = self.session.snapshots[v]
         flds = self.effective_fields()
@@ -318,9 +385,10 @@ class Case:
         write_working(out / "IPO_Working.xlsx", flds, fin, [(s.name, s.amount) for s in self.scenarios],
                       limits, self.tests, anchor, exc, policy_info=self._policy_info_now(),
                       documents=list(self.registry.docs.values()),
-                      trust=self._trust_view(mets), version_info=vinfo)
+                      trust=self._trust_view(mets), version_info=vinfo, extras=self.rhp_extras)
         secs = build_note(self.ipo_type, flds, mets, self.tests, anchor, llm, context_for=self.context_for,
-                         accepted=set(self.session.accepted), extras=self.rhp_extras, exposure=self.exposure_stated)
+                         accepted=set(self.session.accepted), extras=self.rhp_extras, exposure=self.exposure_stated,
+                         proposal=self._proposal_rows())
         who = f"ai:{getattr(llm, 'model', type(llm).__name__)}"
         for sec in secs:                      # every AI draft (accepted or rejected) is auditable
             if sec.narrative_note:
@@ -334,8 +402,26 @@ class Case:
         self._write_manifest(out, v, sha, flds, mets)
         self.outputs = {p.name: p for p in out.iterdir()}
         self.version_outputs[v] = dict(self.outputs)
+        self.generated_context[str(v)] = ctx
         self.completeness = completeness(secs)
         return self.outputs
+
+    def _proposal_rows(self) -> list[dict]:
+        from app.policy.runner import shares_for
+        price, lot, post = self._val("price_band_upper"), self._val("bid_lot_size"), self._val("post_issue_shares")
+        rows = []
+        for s in self.scenarios:
+            mx, al = shares_for(s, price, lot)
+            rows.append(dict(name=s.name, bid=s.amount, multiple=s.multiple, price=price, lot=lot, max_shares=mx, allot_shares=al, post_issue_shares=post))
+        return rows
+
+    def _context_digest(self, llm=None) -> str:
+        """Inputs that shape the outputs but are not in the field snapshot (policy results, inputs, anchor rows, RHP lists)."""
+        import hashlib, json
+        part = [[(t.rule_id, t.scenario, t.status.value, t.actual, t.threshold, t.note) for t in self.tests], self.inputs,
+                [vars(a) for a in self.anchor_allocs], self.rhp_extras, self.exposure_stated, [vars(r) for r in self.ratings],
+                [vars(x) for x in self.scenarios], vars(self.effective_exposure()), getattr(llm, "model", type(llm).__name__) if llm else None]
+        return hashlib.sha256(json.dumps(part, sort_keys=True, default=str).encode()).hexdigest()
 
     def _write_manifest(self, out: Path, v: int, sha: str, flds, mets) -> None:
         import hashlib, json

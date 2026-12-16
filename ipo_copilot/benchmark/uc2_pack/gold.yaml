@@ -1,0 +1,35 @@
+# UC2 gold set. Sources: the sample IPO Summary sheet of the bank's expected workbook (cell given in source_note) and values verified
+# by hand against the RHP / exchange documents of the pack (page given). Never generated from this system's own output.
+# Two sample values are deliberately NOT here because they define the quantity differently from the RHP:
+#   net worth (sample 610.84 cr vs RHP 5,531.59 mn) and promoter holding (sample 18.58% incl. promoter group vs RHP 17.43% promoters).
+fields:
+  price_band_lower: {value: 665, source_note: sample IPO Summary B18}
+  price_band_upper: {value: 700, source_note: sample IPO Summary B19}
+  bid_lot_size: {value: 21, source_note: sample IPO Summary B24}
+  face_value_per_share: {value: 2, source_note: sample IPO Summary B23}
+  offer_for_sale_shares: {value: 12174046, source_note: sample IPO Summary C7}
+  employee_reservation_shares: {value: 14000, source_note: sample IPO Summary C8}
+  pre_offer_shares: {value: 57282100, source_note: sample IPO Summary B39}
+  post_issue_shares: {value: 57282100, source_note: sample IPO Summary B40}
+  anchor_shares: {value: 3648013, source_note: sample IPO Summary B31}
+  anchor_price: {value: 700, source_note: sample workbook}
+  nii_portion_shares: {value: 1824007, source_note: sample IPO Summary B32}
+  retail_portion_shares: {value: 4256017, source_note: sample IPO Summary B35}
+  bid_open_date: {value: "2026-10-15", source_note: sample IPO Summary B10}
+  bid_close_date: {value: "2026-10-19", source_note: sample IPO Summary B11}
+  restated_pat_fy26: {value: 508.80, page: 94, source_note: sample F12 (50.88 cr); RHP p94}
+  diluted_eps_fy26: {value: 8.88, source_note: sample annexure}
+  fresh_issue_size: {status: not_applicable, source_note: pure offer for sale}
+  employee_discount_per_share: {value: 65, source_note: hand-verified, market_snapshot-002 p1 (Discount row)}
+  qib_portion_shares: {value: 6080022, source_note: hand-computed 2,432,009 + 3,648,013 (QIB excluding anchor + anchor)}
+  net_offer_shares: {value: 12160046, source_note: hand-computed 12,174,046 - 14,000; equals QIB + NII + retail}
+  anchor_investors: {value: 43, source_note: hand-counted rows of the anchor letter allocation table}
+  anchor_lockin_90d_pct: {value: 50, page: 126, source_note: hand-verified RHP p126}
+  anchor_lockin_30d_pct: {value: 50, page: 126, source_note: hand-verified RHP p126}
+  industry_pe_highest: {value: 117.74, page: 144, source_note: hand-verified RHP p144}
+  industry_pe_lowest: {value: 45.70, page: 144, source_note: hand-verified RHP p144}
+  industry_pe_average: {value: 81.62, page: 144, source_note: hand-verified RHP p144}
+  anchor_bidding_date: {value: "2026-10-14", page: 2, source_note: hand-verified RHP p2}
+  revenue_from_operations_q1fy27: {value: 360.08, page: 94, source_note: hand-verified RHP p94 (3M to 30 Jun 2026, not annualised)}
+  restated_pat_q1fy27: {value: -177.37, page: 94, source_note: hand-verified RHP p94}
+  ebitda_q1fy27: {value: -130.37, page: 409, source_note: hand-verified RHP p409}

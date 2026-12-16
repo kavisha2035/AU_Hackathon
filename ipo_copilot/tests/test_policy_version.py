@@ -42,7 +42,7 @@ def test_real_rules_file_invents_nothing():
     assert done == {r["rule_id"] for r in cfg["rules"] if not is_unresolved(r["clause"])} and len(done) == 6
     assert all(r.get("quote") for r in cfg["rules"] if r["verified"])
     # the lines for these rules are blacked out in the redacted extract: nothing may be invented for them
-    assert {"FREE_FLOAT_MIN", "ISSUER_LIMIT", "ANNUAL_IPO_LIMIT", "CAPMKT_EXPOSURE_LIMIT"} == \
+    assert {"FREE_FLOAT_MIN", "ISSUER_LIMIT", "ANNUAL_IPO_LIMIT", "CAPMKT_EXPOSURE_LIMIT", "RBI_DEFAULTER"} == \
         {r["rule_id"] for r in cfg["rules"] if is_unresolved(r["clause"]) and not r["verified"]}
     assert {"ISSUER_LIMIT", "ANNUAL_IPO_LIMIT", "CAPMKT_EXPOSURE_LIMIT"} <= {r["rule_id"] for r in cfg["rules"]}
 
@@ -115,7 +115,7 @@ def test_run_all_stays_blocked_with_tbd_clauses_and_shows_TBD():
     cfg["policy_checksum"] = "sha256:abc"
     t, why = run_all(_inputs(), [Scenario("A", D("4e7"))], Exposure(D(0), D(0), D(0), D(0), D(1e9), D(1e9), D(1e9)), cfg, "sha256:abc")
     assert why and "clause reference missing" in why
-    assert all(x.status == S.MANUAL_REVIEW and x.clause == "TBD" for x in t)
+    assert all(x.status == S.NOT_VERIFIABLE and x.clause == "TBD" for x in t)       # redacted clause: no pass/fail
 
 
 def test_policy_info_reports_version_lock_state():

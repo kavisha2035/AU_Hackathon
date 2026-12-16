@@ -28,7 +28,7 @@ def build(tmp_path, docs=True):
 
 def test_every_sheet_has_bold_frozen_header(tmp_path):
     wb = build(tmp_path)
-    assert wb.sheetnames == ["Extracted", "Financials", "Scenarios", "Policy", "Anchor", "Exceptions", "Sources", "Documents"]
+    assert wb.sheetnames == ["Extracted", "Financials", "Scenarios", "Policy", "Anchor", "Interim", "Peers", "Exceptions", "Sources", "Documents"]
     for ws in wb:
         assert all(c.font.bold for c in ws[1] if c.value is not None), ws.title
         assert ws.freeze_panes == "A2", ws.title

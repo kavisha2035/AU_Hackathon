@@ -65,7 +65,8 @@ def build_note(ipo_type: str, fields: list[ExtractedField], metrics: list[Calcul
                tests: list[ComplianceTest], anchor: dict | None, llm: NarrativeLLM | None,
                extra_records: dict[str, str] | None = None,
                context_for: Callable[[str], str | None] | None = None, template_path="config/ic_note_template.yaml",
-               accepted: set[str] | None = None, extras: dict | None = None, exposure: dict | None = None) -> list[Section]:
+               accepted: set[str] | None = None, extras: dict | None = None, exposure: dict | None = None,
+               proposal: list[dict] | None = None) -> list[Section]:
     tpl = load_template(ipo_type, template_path)
     F = {f.name: f for f in fields}; M = {m.metric: m for m in metrics}
     accepted = accepted or set()
@@ -75,7 +76,9 @@ def build_note(ipo_type: str, fields: list[ExtractedField], metrics: list[Calcul
     for spec in tpl["sections"]:
         s = Section(spec["key"], spec["title"])
         if spec.get("human_only"):
-            s.items.append(Item(Label.PENDING, f"Recommendation: {HUMAN}"))
+            for r in proposal or []:
+                s.items += proposal_items(r)
+            s.items.append(Item(Label.PENDING, f"Recommendation / decision: {HUMAN}"))
             s.items.append(Item(Label.PENDING, f"Proposed amount / scenario chosen: {HUMAN}"))
             out.append(s); continue
         for n in spec["fields"]:
@@ -95,10 +98,14 @@ def build_note(ipo_type: str, fields: list[ExtractedField], metrics: list[Calcul
             m = M.get(n)
             if m and m.result is not None:
                 flag = f" [UNVERIFIED: {m.status_reason.removeprefix('UNVERIFIED because ')}]" if m.status == "unverified" else ""
-                s.items.append(Item(Label.CALC, f"{n}: {fmt_metric(m) if m.unit != "INR" else fmt(m.result)}  [{m.formula}]{flag}", "system calculation"))
+                s.items.append(Item(Label.CALC, f"{'pe (upper band)' if n == 'pe' else n}: {fmt_metric(m) if m.unit != "INR" else fmt(m.result)}  [{m.formula}]{flag}", "system calculation"))
             else:
                 why = (m.status_reason if m and m.status == "not_calculated" and m.status_reason else m.exception if m else None)
                 s.items.append(Item(Label.CALC, f"{n}: N/A" + (f" ({why})" if why else ""), "system calculation"))
+        if spec.get("pb_note") and M.get("price_to_book") is not None and M["price_to_book"].result is not None:
+            s.items.append(Item(Label.CALC, f"price_to_book reconciliation: primary = RHP net worth basis ({fmt(M['price_to_book'].result)}x). "
+                                "sample-method 2.65x (adds the offer-for-sale issue size to the net-worth denominator; shown for comparison only)",
+                                "sample IC working; not recomputed"))
         if spec.get("anchor") and anchor:
             for k in ("top5_share_pct", "top10_share_pct", "domestic_institutional_pct", "mutual_fund_scheme_count", "anchor_share_of_qib_pct", "lockin_30d_pct", "lockin_90d_pct"):
                 s.items.append(Item(Label.CALC, f"{k}: {fmt(anchor.get(k))}{'%' if k.endswith('_pct') and anchor.get(k) is not None else ''}", "anchor analysis"))
@@ -121,6 +128,24 @@ def build_note(ipo_type: str, fields: list[ExtractedField], metrics: list[Calcul
         if spec.get("rhp_section") and not s.narrative:      # no AI draft: say so, leave it to the reviewer
             s.items.append(Item(Label.PENDING, f"{spec['title']} narrative: {HUMAN} (no AI draft; source section: RHP '{spec['rhp_section']}')"))
         out.append(s)
+    return out
+
+
+def proposal_items(r: dict) -> list[Item]:
+    """CALC lines for one bid scenario: the arithmetic maximum and expected allotment, never a recommendation."""
+    n = lambda x: f"{x:,.0f}"
+    cr = lambda x: f"{x / Decimal(10) ** 7:,.2f}"
+    tag = f"scenario {r['name']}: indicative maximum, not a decision"
+    if r.get("max_shares") is None:
+        return [Item(Label.CALC, f"{tag}: N/A (needs bid amount, upper price band and lot size)", "system calculation")]
+    out = [Item(Label.CALC, f"{tag}: bid INR {cr(r['bid'])} cr at upper band {r['price']} / lot {n(r['lot'])} -> max shares {n(r['max_shares'])} "
+                f"(value INR {cr(r['max_shares'] * r['price'])} cr)", "system calculation")]
+    if r.get("allot_shares") is None:
+        out.append(Item(Label.CALC, f"scenario {r['name']}: expected allotment N/A (enter the expected subscription multiple)", "system calculation"))
+    else:
+        h = f"; holding {r['allot_shares'] / r['post_issue_shares'] * 100:.4f}% of post-issue shares" if r.get("post_issue_shares") else ""
+        out.append(Item(Label.CALC, f"scenario {r['name']}: expected allotment at {r['multiple']}x subscription: {n(r['allot_shares'])} shares, "
+                        f"value INR {cr(r['allot_shares'] * r['price'])} cr{h} (indicative maximum, not a decision)", "system calculation"))
     return out
 
 
@@ -188,6 +213,26 @@ def write_docx(sections: list[Section], path, title="IC Note (DRAFT)") -> None:
     d.save(str(path))
 
 
+_PDF_MAP = {"\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2022": "-", "\u20b9": "Rs ",
+            "\u2265": ">=", "\u2264": "<=", "\u00a0": " ", "\u2026": "..."}
+
+
+def pdf_safe(text: str) -> str:
+    """The PDF's built-in font has no curly quotes, rupee sign etc. (they printed as '?'): use their plain equivalents.
+    A character with no equivalent is shown as an accent-stripped letter if it has one, else left as is."""
+    import unicodedata
+    out = []
+    for ch in text:
+        if ch in _PDF_MAP:
+            out.append(_PDF_MAP[ch])
+        elif ord(ch) < 256:
+            out.append(ch)
+        else:
+            base = unicodedata.normalize("NFKD", ch).encode("ascii", "ignore").decode()
+            out.append(base or ch)
+    return "".join(out)
+
+
 def write_pdf(sections: list[Section], path, title="IC Note (DRAFT)") -> None:
     """Simple PDF via PyMuPDF (no Word/LibreOffice dependency). Lines are wrapped and paginated so nothing is cut off."""
     import fitz, textwrap
@@ -199,7 +244,7 @@ def write_pdf(sections: list[Section], path, title="IC Note (DRAFT)") -> None:
         raw.append("")
     lines = []
     for l in raw:
-        lines += textwrap.wrap(l, 105, subsequent_indent="    ") or [""]
+        lines += textwrap.wrap(pdf_safe(l), 105, subsequent_indent="    ") or [""]
     doc = fitz.open(); per = 62
     for k in range(0, len(lines), per):
         pg = doc.new_page()

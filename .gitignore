@@ -22,3 +22,6 @@ ipo_copilot/benchmark/out*/
 # large public filing used by the Tonbo benchmark (place at the repository root to run it)
 /Red-Herring-Prospectus.pdf
 config/users.yaml
+
+# prebuilt demo case state (holds redacted internal data)
+ipo_copilot/benchmark/uc2_pack/demo_state/

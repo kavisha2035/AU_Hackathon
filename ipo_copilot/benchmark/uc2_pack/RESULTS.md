@@ -36,3 +36,21 @@ EPS 8.882355919 (expected 8.882355919), P/E 78.8079 at 700 and 74.8675 at 665 (e
 - Credit rating: only a facility rating is available, so CREDIT_RATING is MANUAL_REVIEW until a reviewer decides applicability.
 - Security-parameters file has no visible access time; it is stamped with the time it was ingested.
 - Exception report: 39 rows (29 missing fields, 5 policy uncertain, 4 unsupported calculations, 1 stale market data).
+
+
+## Benchmark run (spec.yaml + gold.yaml), 2026-12-16
+
+`python -m app.benchmark.run benchmark/uc2_pack/spec.yaml --out benchmark/out_uc2` (deterministic, no LLM; OCR pages read from the sha256 cache).
+All seven criteria were MEASURED:
+
+| Criterion | Result |
+|---|---|
+| Extraction accuracy | 100% (30/30 gold fields; gold = sample IPO Summary values plus hand-verified RHP / NSE values, see gold.yaml) |
+| Numerical accuracy | 100% (14/14 metrics vs independent exact-fraction recomputation; 6/6 hand-verified: PAT margin 13.75%, P/E lower band 74.87, mcap/sales 11.06x, ROCE 14.54 / 27.41 / 67.76% with the reviewer zeros) |
+| Source traceability | 100% (273/273; derived fields cite their inputs) |
+| Policy compliance | 100% (10/10 checks return a status, 0 missing-input leaks, 4/4 hand-verified: free float 21.2528%, bank holding 0.5935%, allotment 23.80 cr, max shares 8,499,981 / allotment 339,990); the automated conclusion stays PARTIAL because 5 rules are unverified |
+| Output completeness | 100% (14 sections) |
+| Productivity | 86.8% saved, against an ESTIMATED manual baseline of 240 min + 30 min review (assumptions, no analyst was timed); system compute 1.8 min with a warm OCR cache |
+| Usability and auditability | 100% (6/6 scripted steps) |
+
+Timing: full run end to end 109 s wall with the OCR cache warm. The first extraction of the scanned pages is slow (about 35 min on this machine, 2,080 s for extraction while other jobs were running); the cache removes that on later runs.
