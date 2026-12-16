@@ -27,6 +27,19 @@ From a 400-page RHP to a cited IC Note and a live-formula IPO Working in minutes
 
 ## How it works
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/pipeline-dark.svg">
+    <img src="docs/img/pipeline-light.svg" alt="Nothing is approved that cannot be traced: 6-step IPO Copilot pipeline" width="100%">
+  </picture>
+</p>
+
+## Proof
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/proof-tests-dark.svg"><img src="docs/img/proof-tests-light.svg" alt="390 tests passing" width="24%"></picture>&nbsp;<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/proof-trace-dark.svg"><img src="docs/img/proof-trace-light.svg" alt="273/273 facts traced" width="24%"></picture>&nbsp;<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/proof-metrics-dark.svg"><img src="docs/img/proof-metrics-light.svg" alt="100% numerical accuracy" width="24%"></picture>&nbsp;<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/proof-time-dark.svg"><img src="docs/img/proof-time-light.svg" alt="86.8% time saved" width="24%"></picture>
+</p>
+
 ```mermaid
 flowchart LR
   A[RHP, anchor letter, NSE pages, rating, ads] --> B[Ingest + OCR]
