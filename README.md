@@ -1,116 +1,69 @@
-<div align="center">
+<p align="center">
+  <img src="docs/img/banner.png" alt="IPO Copilot: Fields & Evidence view" width="900">
+</p>
 
-# IPO Copilot
+# IPO Copilot · AI extracts. Code decides. Humans approve.
 
-### AI extracts. Code decides. Humans approve.
+**Team AUthority · AUreka Hackathon (AU Bank) · UC2: IPO Note and Investment Working automation**
+From a 400-page RHP to a cited IC Note and a live-formula IPO Working in minutes, with every number traceable to a document and page.
 
-Decision support for the **IPO Note (IC Note)** and **Investment Working** on a mainboard IPO, built so every number can be traced to a document and a page.
+![tests](https://img.shields.io/badge/tests-390%20passing-brightgreen) ![python](https://img.shields.io/badge/python-3.10%2B-blue) ![LLM](https://img.shields.io/badge/LLM-off%20by%20default-lightgrey) ![citations](https://img.shields.io/badge/traceability-273%2F273%20facts-brightgreen) ![policy](https://img.shields.io/badge/policy-PARTIAL%20(redacted%20clauses)-orange) ![decisions](https://img.shields.io/badge/investment%20decisions%20made-0-red)
 
-![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Node](https://img.shields.io/badge/node-18%2B-339933?logo=nodedotjs&logoColor=white)
-![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
-![React](https://img.shields.io/badge/UI-React%20%2B%20Vite-61DAFB?logo=react&logoColor=black)
-![Tests](https://img.shields.io/badge/tests-390%20passing-brightgreen)
-![Benchmark](https://img.shields.io/badge/benchmark-7%2F7%20criteria-brightgreen)
-![Status](https://img.shields.io/badge/status-prototype-orange)
+> [!IMPORTANT]
+> The system never makes or executes an investment decision. Bank policy and exposure data are confidential, are never sent to an LLM, and are not in this repository.
 
-**Team AUthority** · **UC2** · **AU Bank DCM** · Reference case: **Tonbo Imaging India Ltd**
+## For judges: 3 minutes
 
-[Quick start](#2-quick-start) · [Walkthrough](#5-using-the-application-step-by-step) · [Benchmark](#14-testing-and-benchmark) · [API](#13-api-reference) · [Limitations](#16-status-and-known-limitations)
+| Step | Where | What you should see |
+|---|---|---|
+| 1. Open the demo case | `python scripts/load_demo_case.py`, then the UI | 282 fields, each with a cited page image |
+| 2. Click `price_band_upper` | Fields & Evidence | Value, source document, page, and the page image |
+| 3. Click `roce` | Calculated metrics | Every input with its document and page; a missing input blocks the metric |
+| 4. Run checks | Bid & Policy | **PARTIAL**: 6 verified rules computed, 5 redacted rules NOT VERIFIABLE |
+| 5. Regenerate | Versions & Audit | `IPO_Working.xlsx`, `IC_Note.pdf`, `Exception_Report.xlsx`, `Audit_Log.csv` and a hashed manifest |
 
-</div>
-
-> **The system never makes or executes an investment decision.** Every number is traceable to a document and page, every calculation is deterministic and unrounded, and every output carries a version, a snapshot hash and an audit trail. The Recommendation section of the IC Note is left blank for a human.
-
----
-
-## Why it is different
-
-| Most "AI for finance" demos | IPO Copilot |
-|---|---|
-| The model reads the document and writes the number | A deterministic parser reads the number; an optional LLM only gives a second opinion, and any disagreement becomes a **conflict** for a human |
-| Maths done in floats, rounded as it goes | **Decimal-only, unrounded** calculations, checked against an independent exact-fraction recomputation |
-| "Trust me" citations | Every field links to a **document + page**, and the cited page is re-checked against the value. A page image sits beside the value in the UI |
-| A missing value quietly becomes 0 | A missing value stays **MISSING**. A `-` printed in the RHP is never turned into 0 |
-| Policy rules baked into the prompt | Versioned rules with a **verification gate**: a rule whose clause is redacted shows **NOT VERIFIABLE**, never a guessed pass or fail |
-| Confidential data goes wherever the model goes | Policy and exposure data **never appear in any LLM prompt**, and results derived from them are masked by role |
-| One person clicks approve | Corrections need a reason **and** a cited page; unverified citations need a **second person**; approval by 1 to 5 distinct approvers |
-
----
-
-## Verify it yourself in 3 commands
-
-You do not need any confidential document to check the claims. The repository ships a synthetic pack that exercises the whole pipeline and scores all seven evaluation criteria.
-
-```bash
-pip install -e ".[dev]"
-python -m app.benchmark.run benchmark/demo/spec.yaml --out benchmark/out
-cat benchmark/out/report.md          # Windows: type benchmark\out\report.md
-```
-
-The run exits with code 1 if a measured criterion misses its target. A criterion with no inputs is reported **NOT MEASURED**, never counted as a pass.
-
----
-
-## The pipeline at a glance
+## How it works
 
 ```mermaid
 flowchart LR
-    A["Documents<br/>RHP, anchor letter, NSE pages,<br/>rating rationale, bank policy"] --> B["Ingest<br/>section index + local OCR"]
-    B --> C["AI extracts<br/>parser first, optional LLM<br/>second opinion"]
-    C --> D["Validate<br/>source conflicts,<br/>ranked exceptions"]
-    D --> E["Code decides<br/>unrounded calculations,<br/>policy gate"]
-    E --> F["Humans approve<br/>correct, resolve,<br/>approve"]
-    F --> G["Frozen version v(n)<br/>Working, IC Note,<br/>Exceptions, Audit, Manifest"]
-
-    style C fill:#e8f1ff,stroke:#3b6fd4
-    style E fill:#e7f7ec,stroke:#2e9e57
-    style F fill:#fff3e0,stroke:#d98a1f
+  A[RHP, anchor letter, NSE pages, rating, ads] --> B[Ingest + OCR]
+  B --> C[Extract: tables, rows, regex, optional LLM]
+  C --> D[Verify citation on cited page]
+  D --> E[Calc engine: Decimal, unrounded, lineage]
+  E --> F[Policy engine: versioned rules + gate]
+  F --> G[Human review: accept, correct, approve]
+  G --> H[IPO Working, IC Note, Exceptions, Audit, Manifest]
 ```
 
-| Lane | Role | Code |
-|---|---|---|
-| **AI extracts** | Reads fields, shows its evidence, never has the last word | `app/ingest`, `app/extract` |
-| **Code decides** | Calculates, applies policy, finds conflicts | `app/calc`, `app/policy`, `app/validate` |
-| **Humans approve** | Corrects, resolves, approves, audits | `app/audit`, `frontend/` |
-
-### Every line says where it came from
-
-Each line of the IC Note carries one label, so a reader always knows who or what produced it:
-
-| Label | Meaning |
+| Lane | Rule |
 |---|---|
-| `[FACT]` | Extracted from a document, with document and page |
-| `[CALC]` | Calculated by the system from cited inputs |
-| `[AI]` | Drafted by the AI narrator, and guarded: no figures, no investment-decision language |
-| `[PENDING REVIEWER]` | A human placeholder, never labelled AI |
+| **AI extracts** | Deterministic parsers first; an optional LLM only gives a second opinion on public text |
+| **Code decides** | Unrounded Decimal maths and versioned policy rules. A missing input gives "not calculated", never zero |
+| **Humans approve** | Corrections need a reason and a cited page. Unverified citations need a second user |
 
-<!--
-SCREENSHOTS: add images under docs/screenshots/ and uncomment.
-<p align="center">
-  <img src="docs/screenshots/fields-and-evidence.png" width="48%" alt="Field value beside the RHP page image" />
-  <img src="docs/screenshots/policy-gate.png" width="48%" alt="Policy checks with NOT VERIFIABLE rules" />
-</p>
--->
+## What's live, what's simulated
 
----
+| Area | State |
+|---|---|
+| Extraction, calculations, outputs, audit | Real, on the Tonbo RHP and pack |
+| Policy: 6 rules | Verified against the supplied extract, with page and quote |
+| Policy: 5 rules | Clause redacted in source, so NOT VERIFIABLE (never guessed) |
+| LLM narrative and extraction | Implemented and fake-tested only; off by default |
+| Auth and storage | Prototype only (JSON on disk, no SSO) |
 
-## Results on the real Tonbo pack (no LLM)
+## Verify it yourself in 3 commands
 
-| Criterion | Target | Result |
+```bash
+cd ipo_copilot && pip install -e ".[dev,ocr]"
+python -m pytest -q                                   # 390 tests
+python -m app.benchmark.run benchmark/uc2_pack/spec.yaml --out benchmark/out_uc2
+```
+
+## Screenshots
+
+| Evidence | Policy (PARTIAL) | IC Note |
 |---|---|---|
-| Extraction accuracy | ≥ 95% | ✅ **100%** (30/30 gold fields) |
-| Numerical accuracy | 100% | ✅ **100%** (14/14 metrics, 6/6 hand-verified) |
-| Source traceability | 100% | ✅ **100%** (273/273 facts) |
-| Policy compliance | 100% | ✅ **100%** (10/10 checks, 0 missing-input leaks) |
-| Output completeness | ≥ 90% | ✅ **100%** (14 IC Note sections) |
-| Productivity | ≥ 60% | ✅ **86.8%** saved against an *estimated* manual baseline |
-| Usability and auditability | demonstrated | ✅ **100%** (6/6 scripted steps) |
-
-390 automated tests pass. The productivity baseline is an estimate and no analyst was timed. Details, caveats and the gold-set definitions are in [section 14](#14-testing-and-benchmark).
-
----
-
+| ![](docs/img/evidence.png) | ![](docs/img/policy.png) | ![](docs/img/ic_note.png) |
 ## Contents
 
 1. [At a glance](#1-at-a-glance)
