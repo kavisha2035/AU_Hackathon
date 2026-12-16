@@ -58,11 +58,9 @@ On the real Tonbo pack the benchmark measures all seven evaluation criteria and 
 
 ## 2. Quick start
 
-Prerequisites: Python 3.10+ (developed on 3.12) and Node 18+. All commands run from the `ipo_copilot/` folder unless stated.
+Prerequisites: Python 3.10+ (developed on 3.12) and Node 18+. All commands run from the repository root.
 
 ```bash
-cd ipo_copilot
-
 # 1. Python environment
 python -m venv .venv
 .venv\Scripts\activate                 # Windows      (macOS / Linux: source .venv/bin/activate)
@@ -104,7 +102,6 @@ Open <http://localhost:5173>. With `IPO_AUTH_MODE=dev-insecure` you pick a user 
 Use a virtual environment; installing into a shared global Python can upgrade packages other tools depend on.
 
 ```bash
-cd ipo_copilot
 python -m venv .venv
 .venv\Scripts\activate                 # macOS / Linux: source .venv/bin/activate
 pip install -e ".[dev]"                # FastAPI, PyMuPDF, pdfplumber, openpyxl, python-docx, pytest ...
@@ -122,7 +119,7 @@ Optional extras:
 ### 3.3 Frontend
 
 ```bash
-cd ipo_copilot/frontend
+cd frontend
 npm install
 ```
 
@@ -136,7 +133,7 @@ Cases are saved as JSON after every change: `data/cases/<case_id>/state.json`, w
 
 ### 4.1 API
 
-Start from `ipo_copilot/` (config and `data/` are read relative to the working directory):
+Start from the repository root (config and `data/` are read relative to the working directory):
 
 ```bash
 uvicorn app.api.main:app --port 8000          # http://localhost:8000, interactive docs at /docs
@@ -457,7 +454,6 @@ Interactive documentation: <http://localhost:8000/docs>. All `/cases/...` routes
 ### 14.1 Automated tests
 
 ```bash
-cd ipo_copilot
 python -m pytest -q
 ```
 
@@ -496,30 +492,31 @@ Timing: 109 s end to end with a warm OCR cache; the first extraction of the scan
 
 ```
 README.md                      this file
+pyproject.toml                 package and dependency definition
 IPO_Copilot_Submission_Description.md   submission write-up
 IPO_Copilot_AUthority_UC2_Idea_Phase_v2.(pdf|pptx)   idea-phase deck
-ipo_copilot/
-  app/
-    api/         FastAPI application (routes, auth, role checks)
-    core/        models, access control, verification helpers
-    ingest/      document registry, PDF text and OCR parsing, snapshots
-    extract/     section index, table / text-row parsers, multi-document patterns,
-                 anchor letter, exposure slide, rating, RHP lists and peer table, LLM client
-    validate/    source hierarchy, conflicts, exception report
-    calc/        financial metrics, periods, anchor analysis, provenance (lineage and trust)
-    policy/      rules engine, rating logic, runner, verification against the policy text
-    generate/    IPO Working (xlsx), IC Note (docx / pdf), narrative and its guard
-    audit/       review session, versions, diff, audit export
-    benchmark/   scoring harness, coverage, gold import
-    pipeline.py  Case orchestration         store.py   JSON persistence
-    jobs.py      background jobs            auth.py    users, hashing, sessions
-    llm_factory.py, llm_openai_compat.py    optional LLM providers
-  config/        field catalogue, IC note template, policy rules, users template
-  frontend/      React + Vite UI (src/App.jsx, Inputs.jsx, Metrics.jsx, api.js ...)
-  scripts/       load_demo_case.py
-  benchmark/     demo (synthetic), uc2_pack (spec, gold, results), tonbo*, README
-  tests/         pytest suite
-  data/          cases and OCR cache (git-ignored, confidential)
+Tonbo_IPO_Gold_Dataset_Mapped_Fields.xlsx            gold dataset reference
+app/
+  api/         FastAPI application (routes, auth, role checks)
+  core/        models, access control, verification helpers
+  ingest/      document registry, PDF text and OCR parsing, snapshots
+  extract/     section index, table / text-row parsers, multi-document patterns,
+               anchor letter, exposure slide, rating, RHP lists and peer table, LLM client
+  validate/    source hierarchy, conflicts, exception report
+  calc/        financial metrics, periods, anchor analysis, provenance (lineage and trust)
+  policy/      rules engine, rating logic, runner, verification against the policy text
+  generate/    IPO Working (xlsx), IC Note (docx / pdf), narrative and its guard
+  audit/       review session, versions, diff, audit export
+  benchmark/   scoring harness, coverage, gold import
+  pipeline.py  Case orchestration         store.py   JSON persistence
+  jobs.py      background jobs            auth.py    users, hashing, sessions
+  llm_factory.py, llm_openai_compat.py    optional LLM providers
+config/        field catalogue, IC note template, policy rules, users template
+frontend/      React + Vite UI (src/App.jsx, Inputs.jsx, Metrics.jsx, api.js ...)
+scripts/       load_demo_case.py
+benchmark/     demo (synthetic), uc2_pack (spec, gold, results), tonbo*, README
+tests/         pytest suite
+data/          cases and OCR cache (created at runtime, git-ignored, confidential)
 ```
 
 ---
@@ -548,7 +545,7 @@ Known limitations (stated plainly):
 | Symptom | Cause and fix |
 |---|---|
 | Every API call returns 401, login returns 503 | Secure mode with no users file: create `config/users.yaml` (section 4.3) or, for a local demo only, set `IPO_AUTH_MODE=dev-insecure` |
-| UI shows network errors | The API is not running on port 8000 (or the UI proxy is pointing elsewhere); start `uvicorn` from `ipo_copilot/` |
+| UI shows network errors | The API is not running on port 8000 (or the UI proxy is pointing elsewhere); start `uvicorn` from the repository root |
 | "section not found" for a field | The RHP's contents title differs from the field's `rhp_section`; adjust `config/mandatory_fields.yaml` |
 | Extraction fails naming a page (OCR error) | The page is unreadable or below the confidence threshold: supply a cleaner scan or lower `IPO_OCR_MIN_CONFIDENCE` knowingly; `pip install -e ".[ocr]"` if the engine is missing |
 | Extraction seems stuck on scanned documents | It is running OCR (minutes per large page on CPU); progress shows in the status bar and the next run reads the cache |

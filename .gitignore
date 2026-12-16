@@ -1,5 +1,5 @@
 # case data and uploaded documents (confidential)
-ipo_copilot/data/
+/data/
 # dependencies / build output
 node_modules/
 dist/
@@ -9,7 +9,7 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 # generated benchmark output
-ipo_copilot/benchmark/out*/
+benchmark/out*/
 # secrets
 .env
 *.key
@@ -21,7 +21,20 @@ ipo_copilot/benchmark/out*/
 
 # large public filing used by the Tonbo benchmark (place at the repository root to run it)
 /Red-Herring-Prospectus.pdf
-config/users.yaml
+/config/users.yaml
 
 # prebuilt demo case state (holds redacted internal data)
-ipo_copilot/benchmark/uc2_pack/demo_state/
+/benchmark/uc2_pack/demo_state/
+
+# confidential bank pack and local-only files
+/usecase 2_IPO Working Note/
+/Problem_statement_brief_Description.xlsx
+/Audit_Log*.csv
+/IC_Note*
+/IPO_Working*.xlsx
+/Exception_Report*.xlsx
+/Version_Manifest.json
+/*-*-*-*-*.pdf
+/20261014-45.pdf
+/6200.pdf
+/ipo_copilot/
