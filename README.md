@@ -57,9 +57,9 @@ flowchart LR
 ## Verify it yourself in 3 commands
 
 ```bash
-cd ipo_copilot && pip install -e ".[dev,ocr]"
+pip install -e ".[dev,ocr]"
 python -m pytest -q                                   # 390 tests
-python -m app.benchmark.run benchmark/uc2_pack/spec.yaml --out benchmark/out_uc2
+python -m app.benchmark.run benchmark/demo/spec.yaml --out benchmark/out
 ```
 
 ## Screenshots
