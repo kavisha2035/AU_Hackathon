@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-label="IPO Copilot — AI extracts. Code decides. Humans approve.">
+  <defs>
+    <linearGradient id="bg-light" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fbff"/>
+      <stop offset="50%" stop-color="#eef4ff"/>
+      <stop offset="100%" stop-color="#e3ecff"/>
+    </linearGradient>
+    <radialGradient id="glow-light" cx="50%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#5996f9" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#5996f9" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wave-light" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5996f9" stop-opacity="0.05"/>
+      <stop offset="50%" stop-color="#5996f9" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#5996f9" stop-opacity="0.05"/>
+    </linearGradient>
+    <clipPath id="card-clip">
+      <rect x="1" y="1" width="1198" height="338" rx="20"/>
+    </clipPath>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="338" rx="20" fill="url(#bg-light)" stroke="#d7e3f7" stroke-width="1.5"/>
+  <rect x="1" y="1" width="1198" height="338" rx="20" fill="url(#glow-light)"/>
+
+  <g clip-path="url(#card-clip)" fill="none" stroke="url(#wave-light)">
+    <path d="M -40 245 C 260 175, 580 305, 1240 190" stroke-width="2.2"/>
+    <path d="M -40 262 C 280 192, 600 322, 1240 207" stroke-width="1.6"/>
+    <path d="M -40 279 C 300 209, 620 339, 1240 224" stroke-width="1.1"/>
+    <path d="M -40 228 C 240 158, 560 288, 1240 173" stroke-width="1.2"/>
+  </g>
+
+  <!-- Icon badge -->
+  <rect x="572" y="42" width="56" height="56" rx="14" fill="#0b1730"/>
+  <g transform="translate(586, 56)" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 2H6a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10z"/>
+    <polyline points="14 2 14 10 22 10"/>
+    <path d="M9.5 17.5l2.5 2.5 5.5-5.5" stroke="#5996f9" stroke-width="2.4"/>
+  </g>
+
+  <!-- Headline -->
+  <text x="600" y="156" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="44" font-weight="800" letter-spacing="-0.8" fill="#0b1730">
+    AI extracts. Code decides. Humans approve.
+  </text>
+
+  <!-- Subtitle -->
+  <text x="600" y="198" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="400" fill="#475569">
+    Decision support for the IPO Note and Investment Working.
+  </text>
+  <text x="600" y="224" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="400" fill="#475569">
+    Every number traced to a page, every calculation deterministic, every approval human.
+  </text>
+
+  <!-- Bottom pill -->
+  <rect x="382" y="262" width="436" height="32" rx="16" fill="#dce8fc" stroke="#bfd4f9" stroke-width="1"/>
+  <circle cx="404" cy="278" r="3.5" fill="#2563eb"/>
+  <text x="608" y="282.5" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" font-weight="600" letter-spacing="1.4" fill="#1e3a8a">
+    IPO COPILOT · AU BANK DCM · UC2 · TEAM AUTHORITY
+  </text>
+</svg>

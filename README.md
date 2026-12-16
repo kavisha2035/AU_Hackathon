@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/img/banner.png" alt="IPO Copilot: Fields & Evidence view" width="900">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/banner-dark.svg">
+    <img src="docs/img/banner-light.svg" alt="IPO Copilot · AI extracts. Code decides. Humans approve." width="100%">
+  </picture>
 </p>
 
 # IPO Copilot · AI extracts. Code decides. Humans approve.
