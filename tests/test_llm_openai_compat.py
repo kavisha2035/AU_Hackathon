@@ -29,3 +29,12 @@ def test_client_call_shape(monkeypatch):
     assert seen["body"]["messages"][0] == {"role": "system", "content": "s"}
     from app.generate.narrative import AnthropicNarrative
     assert AnthropicNarrative(client=c).draft("T", [], None, None) == "hello"
+
+
+def test_gemini_provider_uses_default_endpoint_and_model():
+    env = {"IPO_LLM": "gemini", "GEMINI_API_KEY": "k"}
+    st = llm_status(env)
+    assert st["enabled"] and st["provider"] == "gemini" and st["has_key"] and st["model"] == "gemini-3.5-flash-lite"
+    n = get_narrator(env)
+    assert n is not None and n.client.base_url.endswith("/v1beta/openai")
+    assert get_narrator({"IPO_LLM": "gemini"}) is None

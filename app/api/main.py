@@ -8,6 +8,10 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+import sys as _sys
+from app.envfile import load_env
+if "pytest" not in _sys.modules:
+    load_env()                      # .env next to where the server is started (not during tests)
 from app import auth, store
 from app.audit.review import ReviewError, UnknownField
 from app.core.access import Forbidden

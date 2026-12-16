@@ -1,0 +1,17 @@
+node_modules
+frontend/dist
+.venv
+data
+ipo_copilot
+usecase*
+*.pdf
+*.xlsx
+*.docx
+*.csv
+build
+tests
+benchmark/out*
+.git
+__pycache__
+config/users.yaml
+.env

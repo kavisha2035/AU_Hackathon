@@ -614,6 +614,19 @@ Known limitations (stated plainly):
 
 ---
 
+## Deploying (Docker / AWS)
+
+One image serves the API under `/api` and the built UI at `/` (`app/api/web.py`).
+
+```bash
+docker build -t ipo-copilot .
+docker run -p 8000:8000 -v ipo_data:/app/data \
+  -e GEMINI_API_KEY=... -e IPO_LLM=gemini ipo-copilot        # LLM optional
+# put users.yaml (see config/users.example.yaml) in the volume as /app/data/users.yaml, then open http://localhost:8000
+```
+
+AWS: push the image to ECR and run it on a single EC2 instance (or ECS on EC2) with an EBS volume mounted at `/app/data`; 4 GB RAM or more if you will OCR scanned PDFs. Put it behind an ALB or Caddy/nginx with HTTPS (logins send passwords) and restrict the security group to your users. Keep **one** container and one worker: login sessions are in memory and cases are JSON files on the volume. Never set `IPO_AUTH_MODE=dev-insecure` on a public host. Pass API keys as environment variables or AWS Secrets Manager, never in the image. Back up the volume; it holds the confidential case data.
+
 ## 17. Troubleshooting
 
 | Symptom | Cause and fix |
