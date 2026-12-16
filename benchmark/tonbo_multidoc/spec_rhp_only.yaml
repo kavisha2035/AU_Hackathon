@@ -2,4 +2,4 @@
 case_id: tonbo-multidoc
 ipo_type: mainboard
 documents:
-  - {path: ../../../Red-Herring-Prospectus.pdf, doc_type: rhp, owner: issuer}
+  - {path: ../../Red-Herring-Prospectus.pdf, doc_type: rhp, owner: issuer}

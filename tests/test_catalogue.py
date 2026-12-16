@@ -12,7 +12,7 @@ from app.core.models import ExtractedField, ValidationStatus as V
 from app.core.verify import citation_ok
 from app.extract.extractor import describe, load_fields
 
-RHP = Path(__file__).resolve().parents[2] / "Red-Herring-Prospectus.pdf"
+RHP = Path(__file__).resolve().parents[1] / "Red-Herring-Prospectus.pdf"
 GOLD = Path(__file__).resolve().parents[1] / "benchmark" / "tonbo" / "gold.yaml"
 
 

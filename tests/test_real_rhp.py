@@ -163,7 +163,7 @@ def test_gold_import(tmp_path):
     assert g["pub"]["provisional"] and g["pl"]["contains"] is None
 
 
-RHP = Path(__file__).resolve().parents[2] / "Red-Herring-Prospectus.pdf"
+RHP = Path(__file__).resolve().parents[1] / "Red-Herring-Prospectus.pdf"
 
 
 @pytest.mark.skipif(not RHP.exists(), reason="real RHP not present at repository root")
