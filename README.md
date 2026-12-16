@@ -1,214 +1,561 @@
-# IPO Copilot (Team AUthority, UC2)
+# IPO Copilot
 
-Decision support for IPO note and investment-working preparation (AU Bank DCM). Reference case: Tonbo Imaging India Ltd.
+**Team AUthority · UC2 · AU Bank DCM** — decision support for preparing the IPO Note (IC Note) and the Investment Working for a mainboard IPO. Reference case: **Tonbo Imaging India Ltd**.
 
-**AI extracts, code decides, humans approve.** The system never makes or executes an investment decision.
+> **AI extracts, code decides, humans approve.** The system never makes or executes an investment decision. Every number is traceable to a document and page, every calculation is deterministic and unrounded, and every output carries a version, a snapshot hash and an audit trail.
 
-| Lane | What happens | Where |
+---
+
+## Contents
+
+1. [At a glance](#1-at-a-glance)
+2. [Quick start](#2-quick-start)
+3. [Installation in detail](#3-installation-in-detail)
+4. [Running the application](#4-running-the-application)
+5. [Using the application (step by step)](#5-using-the-application-step-by-step)
+6. [How it works](#6-how-it-works)
+7. [Calculations and policy rules](#7-calculations-and-policy-rules)
+8. [Outputs, versions and audit](#8-outputs-versions-and-audit)
+9. [Optional LLM features](#9-optional-llm-features)
+10. [OCR for scanned documents](#10-ocr-for-scanned-documents)
+11. [Configuration files](#11-configuration-files)
+12. [Security, roles and confidential data](#12-security-roles-and-confidential-data)
+13. [API reference](#13-api-reference)
+14. [Testing and benchmark](#14-testing-and-benchmark)
+15. [Repository layout](#15-repository-layout)
+16. [Status and known limitations](#16-status-and-known-limitations)
+17. [Troubleshooting](#17-troubleshooting)
+
+---
+
+## 1. At a glance
+
+### The three lanes
+
+| Lane | What happens | Code |
 |---|---|---|
-| AI extracts | RHP section index, table parser + optional LLM (dual extraction), page citations verified against the cited page | `app/ingest`, `app/extract` |
-| Code decides | Decimal-only unrounded calculations, versioned policy rules, source-conflict detection | `app/calc`, `app/policy`, `app/validate` |
-| Humans approve | Reviewer corrections (reason + citation required), two-person citation acknowledgement, approval, versions, audit export | `app/audit`, `frontend/` |
+| **AI extracts** | The RHP is indexed by section; a deterministic table / text-row / regex parser reads each field and an optional LLM gives a second opinion. The cited page is re-checked against the extracted value. Scanned pages are read by a local OCR engine. | `app/ingest`, `app/extract` |
+| **Code decides** | Decimal-only, unrounded financial calculations; versioned policy rules with a verification gate; source-conflict detection; a ranked exception report. | `app/calc`, `app/policy`, `app/validate` |
+| **Humans approve** | Reviewer corrections (reason **and** a cited document + page are mandatory), conflict resolution, two-person acknowledgement of unverified citations, approval by one or more approvers, version history, diff and audit export. | `app/audit`, `frontend/` |
 
-Outputs per version: `IPO_Working.xlsx` (live formulas), IC Note (`.docx` + `.pdf`), exceptions report, audit CSV and `Version_Manifest.json` (see "Output consistency and versions").
+### What you get per version
 
-## Status (read this first)
+Each time outputs are generated, a frozen folder `v{n}/` is written, all built from the same snapshot:
 
-Built and tested end to end on a synthetic RHP, and **extraction has been run on the real Tonbo RHP** (554 pages, no PDF outline) against the hand-labelled gold set: 8 of 8 scored fields match with deterministic rules only, no LLM. The rest of the Tonbo pack (anchor letter, NSE pages, rating, exposure slide, scanned policy extract) has also been run (`ipo_copilot/benchmark/uc2_pack/RESULTS.md`); nothing has been run with a live LLM. The UC2 benchmark (`ipo_copilot/benchmark/uc2_pack/spec.yaml`, results in `RESULTS.md`) measures all seven criteria and passes them, with the productivity baseline a labelled estimate. Known gaps:
+| File | Content |
+|---|---|
+| `IPO_Working.xlsx` | Live-formula workbook: extracted fields, financial inputs and ratios, scenarios, policy checks, anchor analysis, **Interim** (3 months to 30 Jun 2026, not annualised), **Peers**, exceptions, sources, documents |
+| `IC_Note.docx` / `IC_Note.pdf` | IC Note: executive summary, company, objects and BRLMs, issue details, strengths, strategies, financials, valuation, peers, risks, anchor, exposure, compliance, recommendation (left blank for a human), key-financials annex. Every line is labelled `[FACT]`, `[CALC]`, `[AI]` or `[PENDING REVIEWER]` with its source |
+| `Exception_Report.xlsx` | Missing, unverified, conflicting, stale and unsupported items, ranked by severity |
+| `Audit_Log.csv` | Every extraction, correction, acceptance, policy run, regeneration and approval, with user, role, reason, timestamp and version |
+| `Version_Manifest.json` | Field values, metric results, snapshot sha256 and the sha256 of every file in the folder |
 
-- Policy rules in `config/policy/rules.yaml`: 6 of 10 are encoded from the supplied scanned, redacted policy extract (the policy's own heading, page via `clause_ref`, verbatim `quote`) and verified against its OCR text; the checksum of that extract is recorded. The extract states no policy version or date, and the lines for free float, single-issuer, annual IPO and capital-market-exposure limits are blacked out, so those four rules stay `TBD`/unverified. The gate blocks only the unverified rules: verified rules keep their computed PASS/FAIL, and a rule whose clause is redacted (free float, RBI defaulter, single-issuer, annual IPO, capital-market exposure) shows **NOT VERIFIABLE (clause redacted in source)** with the figure marked "indicative, unverified" and no pass/fail. The overall policy result is PARTIAL while any rule is unverified (BLOCKED only if the policy checksum does not match). The 10% free-float figure is not in the supplied policy, so no threshold is shown for it. The capital-market limit uses the bank net worth entered under Bank parameters; if none is entered it is shown as DERIVED from the exposure slide (exposure / utilisation % x internal limit %) and labelled as not stated.
-- Readers now exist for the anchor letter (per-investor table, reconciled to the letter's own totals), NSE issue-information/security-parameter pages (`market_snapshot`), rating rationales, and the exposure slide (`.pptx`). Price-band advertisements are OCR-only and low quality. Exposure, ratings and anchor allocations can still be entered through `PUT /cases/{id}/exposure`, `/ratings`, `/anchor` (a person's entry is never overwritten by a document).
-- Section index: PDF outline if present, else the printed contents page (printed page numbers are converted to PDF pages), else a heading scan. Per-period fields (restated PAT) read their column from the table header (FY24, FY 2024, 2023-24, "March 31, 2024"); a part-year column such as "period ended June 30, 2026" is never taken for a fiscal year. Statements without ruling lines (as in the Tonbo RHP) are read from text rows. If a header is missing or ambiguous the parsers abstain rather than guess; set `col:` to force a column.
-- The field catalogue now has 208 fields (9 original + 13 issue/capital-structure fields + 62 financial line items x 3 fiscal years, read from the RHP summary financials). On the real Tonbo RHP, 199 of the new/extended labelled fields match; those labels were transcribed by the AI assistant from the RHP and are marked `reviewed: false`, so they are reported separately from the human-labelled headline score until a person reviews them. Cells the RHP prints as `-` (nil) stay MISSING rather than becoming 0. Only the summary-financials statements are covered; segment, ratio and notes-level figures are not. `public_shareholding_post_issue` still has no checkable gold value (48,939,500 does not appear in the RHP).
-- Units: money is INR million and share counts are converted to millions before ratios (EPS, P/E), because the RHP prints PAT in INR mn and shares as a raw count.
-- Auth is a prototype: server-side users file, password login, in-memory sessions (see *Authentication* below); no SSO/MFA. Cases are saved as JSON under `data/cases/<id>/state.json` after every change and reloaded on start (no database, not encrypted). **Do not use for real data until SSO and proper storage are added.**
-- Excel formulas are verified with a pure-Python evaluator (`pip install -e ".[xlcheck]"`; those tests skip otherwise) against the calc engine, including missing-input, zero and negative-denominator flags. They have not been opened in real Excel. OCR for scanned pages is described in the OCR section; it was exercised on synthetic image-only PDFs and a rasterised copy of the price-band advertisement, and on the real scanned (redacted) Investment Policy extract in the UC2 pack.
-- The LLM paths have only been tested with fakes, never against the live API.
+### Evidence it works
 
-## Requirements
+On the real Tonbo pack the benchmark measures all seven evaluation criteria and passes them (details in [section 14](#14-testing-and-benchmark)): 30/30 gold fields, 14/14 metrics plus 6/6 hand-verified values, 273/273 traceable facts, 10/10 policy checks with 0 missing-input leaks, 14/14 IC-note sections, 100% usability steps; 390 automated tests pass.
 
-- Python 3.10+ (developed on 3.12), Node 18+ (frontend)
-- Windows, macOS or Linux. PDF export uses PyMuPDF, so no LibreOffice is needed.
+---
 
-## Setup
+## 2. Quick start
 
-This README is at the repository root; the project lives in the `ipo_copilot/` folder, and every command below runs from there unless it says otherwise.
+Prerequisites: Python 3.10+ (developed on 3.12) and Node 18+. All commands run from the `ipo_copilot/` folder unless stated.
 
-Use a virtual environment. Installing into a shared global Python can upgrade packages other tools depend on.
+```bash
+cd ipo_copilot
+
+# 1. Python environment
+python -m venv .venv
+.venv\Scripts\activate                 # Windows      (macOS / Linux: source .venv/bin/activate)
+pip install -e ".[dev,ocr]"            # app + pytest + local OCR engine
+
+# 2. Frontend
+cd frontend && npm install && cd ..
+
+# 3. Run the tests (optional, about 4 minutes)
+python -m pytest -q
+
+# 4. Start the API (terminal 1)
+set IPO_AUTH_MODE=dev-insecure         # local demo only, see section 12 (macOS / Linux: export ...)
+uvicorn app.api.main:app --port 8000
+
+# 5. Start the UI (terminal 2)
+cd frontend && npm run dev             # http://localhost:5173
+```
+
+Open <http://localhost:5173>. With `IPO_AUTH_MODE=dev-insecure` you pick a user and a role in the sidebar; without it you must create a users file first (section 12). Then follow the [walkthrough](#5-using-the-application-step-by-step).
+
+> The sample documents (RHP, anchor letter, NSE pages, rating rationale, advertisements, the bank's redacted policy extract and exposure slide) are **not** in the repository. Place them yourself and upload them in the UI (or point a benchmark spec at them).
+
+---
+
+## 3. Installation in detail
+
+### 3.1 Requirements
+
+| Item | Version / note |
+|---|---|
+| Python | 3.10 or newer (3.12 used for development) |
+| Node.js | 18 or newer (only for the UI) |
+| OS | Windows, macOS or Linux. PDF export uses PyMuPDF, so **no LibreOffice or Word is needed** |
+| Disk | The JSON store and the OCR cache live under `data/` (git-ignored) |
+
+### 3.2 Python environment
+
+Use a virtual environment; installing into a shared global Python can upgrade packages other tools depend on.
 
 ```bash
 cd ipo_copilot
 python -m venv .venv
-.venv\Scripts\activate            # Windows   (macOS/Linux: source .venv/bin/activate)
-pip install -e ".[dev]"           # app + pytest
-# optional OCR for scanned pages:  pip install -e ".[ocr]"   (RapidOCR on onnxruntime; runs locally, no system binary)
+.venv\Scripts\activate                 # macOS / Linux: source .venv/bin/activate
+pip install -e ".[dev]"                # FastAPI, PyMuPDF, pdfplumber, openpyxl, python-docx, pytest ...
+```
 
-cd frontend
+Optional extras:
+
+| Extra | Command | Why |
+|---|---|---|
+| OCR | `pip install -e ".[ocr]"` | RapidOCR on onnxruntime (local, no system binary). Needed for scanned PDFs such as the policy extract and newspaper advertisements |
+| Excel check | `pip install -e ".[xlcheck]"` | A pure-Python formula evaluator; the tests that compare workbook formulas with the calculation engine skip without it |
+
+`pyproject.toml` also lists `anthropic` for the optional LLM; nothing is sent anywhere unless you enable it (section 9).
+
+### 3.3 Frontend
+
+```bash
+cd ipo_copilot/frontend
 npm install
 ```
 
-Storage is JSON on disk (`data/cases/<id>/state.json`); there is no database. OCR is the local RapidOCR engine (no PaddleOCR, no cloud OCR). OCR output is cached by the sha256 of each rendered page image under `data/ocr_cache/`, so re-extracting the same scans is near-instant (`IPO_OCR_CACHE=off` disables it).
+### 3.4 Storage
 
-## Run
+Cases are saved as JSON after every change: `data/cases/<case_id>/state.json`, with the uploaded documents under `registry/` and each generated version under `v1/`, `v2/` ... There is no database. Treat `data/` as confidential: it is **not encrypted** and is git-ignored.
 
-Two terminals. Start the API from the `ipo_copilot/` folder (config and `data/` are read relative to the working directory).
+---
+
+## 4. Running the application
+
+### 4.1 API
+
+Start from `ipo_copilot/` (config and `data/` are read relative to the working directory):
 
 ```bash
-# 1. API  (http://localhost:8000, docs at /docs)
-uvicorn app.api.main:app --port 8000
-
-# 2. UI   (http://localhost:5173, proxies /api to :8000)
-cd frontend && npm run dev
+uvicorn app.api.main:app --port 8000          # http://localhost:8000, interactive docs at /docs
 ```
 
-Production-style UI: `npm run build` then serve `frontend/dist`.
+### 4.2 UI
 
-### Walkthrough in the UI
+```bash
+cd frontend
+npm run dev                                   # http://localhost:5173, proxies /api to :8000
+npm run build                                 # production bundle in frontend/dist
+```
 
-1. **Case setup**: create a case, upload the RHP and other documents (each shows its confidentiality; only public ones can ever reach an LLM), then run extraction.
-2. **Fields**: each value shows its page citation and page image. Accept, correct (reason and a cited document and page are always required), or comment.
-3. **Source conflicts**: where sources disagree the system lists both. A reviewer picks one and gives a rationale. Nothing is auto-picked.
-4. **Bid scenarios**: enter bid scenarios, exposure and ratings, then run policy checks.
-5. **Exceptions**: open high/critical items block approval. Unverified citations must be acknowledged by a second user.
-6. **Generate** then **Approve** (approver role). Versions, diff and audit are in the "Versions and audit" panel.
+### 4.3 Signing in
 
-In the default secure mode you sign in and the role comes from the server's users file; the role/user selectors exist only in explicit `dev-insecure` mode. Roles: analyst, reviewer, approver. Confidential fields are masked by role, and so are results derived from the confidential exposure summary (utilisation, headroom, limits). When a case holds confidential data, generated files can only be downloaded by a role cleared for it (approver). Create a case with `approvals_required=2` (up to 5) to require that many different approvers before a version is approved; any change after a partial sign-off resets the sign-offs.
+| Mode | How | Use |
+|---|---|---|
+| **Secure (default)** | Password login against `config/users.yaml`; the role comes from the server-side record | Anything beyond a local demo |
+| **Dev-insecure** | `IPO_AUTH_MODE=dev-insecure`: self-asserted user and role, shown with a DEV-INSECURE badge | Local demos and the automated tests only |
 
-### Optional: LLM features
+Create the users file once (it is git-ignored):
+
+```bash
+cp config/users.example.yaml config/users.yaml        # Windows: copy
+python -m app.auth hash                               # prompts for a password (min. 12 characters), prints a hash
+# paste each hash into config/users.yaml; roles: analyst | reviewer | approver
+```
+
+### 4.4 Loading a prepared demo case
+
+Extraction of scanned documents is slow the first time (section 10). To start a demo with extraction, policy and outputs already done:
+
+```bash
+python scripts/load_demo_case.py [--from DIR] [--force]       # copies DIR to data/cases/demo
+```
+
+`DIR` defaults to `benchmark/uc2_pack/demo_state` (or `$IPO_DEMO_STATE`): a case folder from an earlier run. It contains redacted internal bank data, so it is **not committed**; build it once by running the pack and copying that case folder.
+
+### 4.5 Environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `IPO_AUTH_MODE` | secure | `dev-insecure` enables header-based users (local only) |
+| `IPO_USERS_FILE` | `config/users.yaml` | Path of the users file |
+| `IPO_LLM` | off | `anthropic` or `openai_compat` (section 9) |
+| `ANTHROPIC_API_KEY` / `LLM_API_KEY` | – | Credentials, never returned by any endpoint |
+| `IPO_LLM_BASE_URL`, `IPO_LLM_MODEL` | – / `claude-sonnet-5-5` | Private endpoint and model |
+| `IPO_LLM_EXTRACT` | on | `off`: extraction stays deterministic, only the narrative uses the LLM |
+| `IPO_OCR_MIN_CONFIDENCE` | 0.60 | Reject OCR pages whose mean confidence is lower |
+| `IPO_OCR_CACHE` | on | `off` disables the OCR page cache |
+| `IPO_OCR_CACHE_DIR` | `data/ocr_cache` | Location of the OCR cache |
+
+---
+
+## 5. Using the application (step by step)
+
+Roles: **analyst** (upload, extract, enter inputs), **reviewer** (accept, correct, resolve conflicts, generate), **approver** (approve, download outputs that contain confidential data). A case can require 1 to 5 distinct approvers (`approvals_required`).
+
+The sidebar shows the case, the exception count and the five case tabs.
+
+### 5.1 Setup and conflicts
+
+1. **Create a case** (Create Case): an id (`[A-Za-z0-9][A-Za-z0-9_-]{0,63}`), IPO type (mainboard or SME) and the number of approvals required.
+2. **Upload documents** and give each a **type**. The type decides which parser reads it and whether it may ever reach an LLM.
+
+   | Document | Type | Confidentiality |
+   |---|---|---|
+   | Red Herring Prospectus | `rhp` | public |
+   | Prospectus | `prospectus` | public |
+   | Price band advertisement | `price_band_ad` | public |
+   | Basis for Offer Price / Basis of Allotment / Post-offer report | `basis_for_offer_price`, `basis_of_allotment`, `post_offer_report` | public |
+   | Anchor intimation letter | `anchor_letter` | public |
+   | NSE issue information, security parameters | `market_snapshot` (give the retrieval time printed on the page; if none is stated the exception report says so) | public |
+   | Credit rating rationale | `rating_rationale` | public |
+   | Bank investment policy extract | `policy_extract` | **confidential** |
+   | Capital Market Exposure summary (`.pptx`) | `exposure_summary` | **confidential** |
+
+3. **Run extraction.** It runs as a background job with real progress (stage, pages or fields done, percent, elapsed) and a Stop button. A cancelled or failed run changes nothing.
+4. **Resolve source conflicts.** Where two documents disagree (for example the RHP and the price-band advertisement) both values are listed. A reviewer picks one and writes a rationale; nothing is auto-picked. The choice is stored as a cited correction.
+
+### 5.2 Fields and evidence
+
+Every extracted field shows value, unit, period, document, page, confidence and status (Verified, Corrected, Low confidence, Conflict, Missing, N/A per RHP). Selecting a field shows the **page image** beside the value.
+
+- **Accept** a value, **Correct** it (a reason, a cited document and a page are always required), or **Comment**.
+- A corrected value whose cited page does not contain it becomes an *unverified citation*; it blocks approval until a **second user** acknowledges it.
+- A cell the RHP prints as `-` (nil) stays **MISSING**; it is never turned into 0. A reviewer may enter 0 with a page citation, which unlocks the dependent metrics (debt, ROCE, EV multiples).
+- Values the documents imply but do not print are **derived in code** and labelled `DERIVED (CALC)` with every input and its page: total QIB (= QIB excluding anchor + anchor shares), net offer (= offer for sale − employee reservation, cross-checked against QIB + NII + retail) and the number of anchor investors.
+- The **Calculated metrics and lineage** table lists every metric with its status; click a row to see each input, the field it came from and its document and page.
+
+### 5.3 Reviewer inputs (Inputs tab)
+
+Things no document can supply. Enter them once; nothing is assumed when they are blank.
+
+| Input | Used for |
+|---|---|
+| Bid scenarios: bid amount (INR) and expected subscription multiple | Maximum shares, expected allotment, bank holding, industry/group limit |
+| Existing exposure (issuer, annual IPO, capital market, industry/group) and limits | Exposure limit checks |
+| Credit rating (grade, outlook, whether it is the issuer's or a facility rating) | CREDIT_RATING |
+| Bank parameters in crore: paid-up capital and reserves, net worth, capital funds | Capital-market limit (internal limit % × net worth) |
+| Tech-led company (yes / no) | PROFITABILITY needs 3 profitable years, or 2 if tech-led |
+| RBI defaulter attestation (pass / fail + note) | RBI_DEFAULTER |
+| Days money is blocked | Reported with the scenarios |
+| Grey market premium (value, source, date) | Shown as unofficial and timestamped, never used in a rule |
+| As-of date (default 17 Oct 2026) | Staleness check of market snapshots |
+
+### 5.4 Bid scenarios and policy
+
+Add one or more scenarios (name, bid amount, expected subscription multiple) and **Run checks**. Each scenario gets maximum shares, expected allotment, bank holding and limit tests. The table shows rule, clause, threshold, actual, status and note. See [section 7.3](#73-policy-engine) for the statuses.
+
+### 5.5 Versions, outputs and audit
+
+1. **Generate** freezes the current values as a new version and writes `v{n}/`. Generating again with nothing changed returns the existing files and opens no new version.
+2. **Exceptions** lists what blocks approval (high/critical items open).
+3. **Approve** (approver role). With `approvals_required = 2..5`, that many different approvers must sign; any change after a partial sign-off resets the sign-offs.
+4. **Diff** compares any two versions (fields and metrics); **Audit** exports the log; **Verify** re-computes file hashes against the manifest.
+
+A correction after generation opens a new version and marks the earlier outputs stale; approval is refused until outputs exist for the current version. Earlier versions are never rewritten.
+
+---
+
+## 6. How it works
+
+### 6.1 Pipeline
+
+```
+upload ─► registry (sha256, type, confidentiality)
+       ─► parse (text layer │ local OCR for scans) ─► section index
+       ─► extract: table parser + text rows + regex  (+ optional LLM, public docs only)
+                 + structured readers: anchor letter, exposure slide, rating rationale, NSE pages
+                 + RHP lists/tables: strengths, strategies, BRLMs, objects, peer table
+       ─► derive (QIB, net offer, anchor investors) ─► reconcile sources ─► conflicts
+       ─► calculations (lineage, trust status) ─► policy engine ─► exceptions
+       ─► human review (accept / correct / resolve / acknowledge)
+       ─► generate (one snapshot ─► workbook, IC note, exceptions, audit, manifest) ─► approve
+```
+
+### 6.2 Extraction details
+
+- **Section index:** the PDF outline if present, otherwise the printed contents page (printed page numbers are converted to PDF pages), otherwise a heading scan.
+- **Field catalogue** (`config/mandatory_fields.yaml`): about 280 fields — issuer, issue, financial line items for FY24–FY26 plus the interim three-month column, valuation, market, risk, objects, anchor. Each lists aliases, unit, period, the RHP section it lives in, and regex patterns; some name per-document-type `sources:` (prospectus, price band ad, anchor letter, market snapshot ...).
+- **Periods:** a column is chosen from the table **header** (FY24, "March 31, 2024", 2023-24). A part-year column such as "three months ended June 30, 2026" is never taken for a fiscal year; the parser abstains if a header is missing or ambiguous.
+- **Units:** money is INR million; share counts are converted to millions before ratios.
+- **Multiple documents:** every registered document of a type is read; disagreements become conflicts. Display-type OCR with no spaces (for example `BID/OFFEROPENSON:THURSDAY,OCTOBER15,2026`) is retried with spaces optional.
+- **Structured readers:** the anchor letter (per-investor table that must reconcile to the letter's own TOTAL, otherwise the whole table is rejected and reported), NSE issue-information pages, rating rationales (facility ratings stay facility ratings), the exposure `.pptx`, and the RHP's heading lines, BRLMs, objects and peer-comparison table.
+- **Citation check:** a value is *Verified* only if it appears on the cited page; low-confidence values are tagged UNVERIFIED and kept out of any AI narrative.
+
+### 6.3 Trust and lineage
+
+Every calculated metric records the extracted field, document and page behind each input (through any chain of calculations) and an overall status: **verified**, **unverified** (an input is low-confidence or uncited) or **not calculated** (an input is missing, with the reason). The number itself is never altered by its trust status.
+
+---
+
+## 7. Calculations and policy rules
+
+### 7.1 Metric definitions
+
+All values are `Decimal` and unrounded; display rounds only at the end. FY26 is used unless noted. Definitions follow the RHP's own.
+
+| Metric | Formula |
+|---|---|
+| `ebitda_margin` | EBITDA ÷ revenue from operations |
+| `pat_margin` | PAT ÷ **total income** |
+| `revenue_growth`, `pat_growth` | (current − previous) ÷ previous, only for comparable (12-month) periods |
+| `roe` | PAT ÷ **average net worth** = PAT ÷ ((net worth FY26 + net worth FY25) ÷ 2), unrounded |
+| `roce` | EBIT ÷ capital employed. EBIT = EBITDA − D&A; capital employed = total equity − intangibles − capital WIP + long- and short-term borrowings + deferred tax liability (net) |
+| `debt_to_equity` | total debt ÷ net worth; total debt = long-term + short-term borrowings (lease liabilities excluded) |
+| `eps` | PAT ÷ post-issue shares |
+| `pe` | market cap at the **upper** band ÷ PAT (labelled "pe (upper band)") |
+| `pe_lower_band` | market cap at the lower band ÷ PAT |
+| `price_to_book` | market cap ÷ RHP net worth (primary). The sample IC working's 2.65x adds the offer-for-sale issue size to the denominator; it is shown as a labelled comparison line only |
+| `mcap_to_sales` | market cap ÷ revenue from operations |
+| `ev_to_ebitda`, `ev_to_sales` | (market cap + total debt − cash and bank balances) ÷ EBITDA / revenue |
+
+Rules that always hold: a missing input gives **not calculated**, never zero; a zero or negative denominator is flagged; the interim column (three months to 30 Jun 2026) is **not annualised** and never enters an FY calculation.
+
+### 7.2 Bid maths
+
+For a scenario with bid amount *B*, upper price *P*, lot *L* and expected subscription multiple *m*:
+
+```
+maximum shares   = floor(B / P / L) × L
+expected allotment = floor(maximum shares / m / L) × L
+bank holding %   = allotment ÷ post-issue shares × 100
+```
+
+Example (Tonbo, bid ₹595 cr, multiple 25, lot 21, price ₹700): maximum 8,499,981 shares; allotment 339,990 shares = ₹23.80 cr; holding 0.5935%. The IC Note prints these as "indicative maximum, not a decision" followed by a `[PENDING REVIEWER]` decision line.
+
+### 7.3 Policy engine
+
+Rules live in `config/policy/rules.yaml`, with the policy's own clause heading and page (`clause_ref`), a verbatim `quote`, a `verified` flag and the sha256 of the policy document they were encoded from.
+
+| Rule | Clause (supplied extract) | Test | State |
+|---|---|---|---|
+| CREDIT_RATING | Rating, p.40 | Issuer rating ≥ BBB− with stable outlook. A facility rating gives CONDITIONAL: "pass if reviewer accepts as issuer rating" | verified |
+| MIN_MCAP | Post-issue market capitalisation, p.40 | ≥ ₹2,000 cr, tested at both band ends | verified |
+| PROFITABILITY | Other limits, p.40 | 3 profitable years (2 if tech-led, a reviewer input) | verified |
+| BANK_HOLDING_MAX | Other limits, p.40 | Bank holding after allotment < 1% | verified |
+| INDUSTRY_GROUP_MAX | Other limits, p.40 | Expected allotment (bid ÷ multiple) ≤ ₹50 cr; existing industry/group exposure is added only if entered | verified |
+| STOP_LOSS | Stop loss limits, p.45 | Trigger price = 95% of acquisition price (monitoring) | verified |
+| FREE_FLOAT_MIN | redacted | Figure shown (offer for sale ÷ post-issue shares); no threshold, no verdict | NOT VERIFIABLE |
+| RBI_DEFAULTER | not in extract | Reviewer attestation | NOT VERIFIABLE |
+| ISSUER_LIMIT, ANNUAL_IPO_LIMIT | redacted | Limits from the exposure summary | NOT VERIFIABLE |
+| CAPMKT_EXPOSURE_LIMIT | redacted | Internal limit % (slide) × bank net worth | NOT VERIFIABLE |
+
+**How the gate behaves**
+
+- **Only unverified rules are blocked.** Verified rules keep their computed PASS / FAIL / CONDITIONAL.
+- A rule with a redacted clause shows **NOT VERIFIABLE (clause redacted in source)**, with the computed figure marked *indicative, unverified*, and no pass/fail.
+- **Overall result:** `COMPLETE` (every rule verified), `PARTIAL` (some unverified; the current state) or `BLOCKED` (the policy checksum does not match, so every rule is held for manual review).
+- The capital-market limit uses the net worth entered under Bank parameters. If none is entered it is shown as **DERIVED from the slide** (exposure ÷ utilisation % × internal limit %: ₹902.71 cr ÷ 4.41% × 15%) and labelled as not stated — never presented as a stated limit.
+- Policy and exposure data never appear in any LLM prompt; results derived from the exposure summary are masked for roles that are not cleared.
+
+To verify rules against a policy document: `python -m app.policy.verify --policy <file> --version "<version>" --effective-date <date> --write <out.yaml>`. A rule is set `verified: true` only when its clause, quote and threshold are found in the policy text (tolerant of OCR spacing).
+
+### 7.4 Anchor analysis
+
+Per-investor allocations (from the anchor letter, or `PUT /cases/{id}/anchor`) give: top 5 / top 10 share, domestic institutional share, mutual-fund scheme count, anchor share of the QIB portion, both lock-in clauses (50% for 90 days, 50% for 30 days, read from the RHP) and a category split. Categories come only from the letter's own category tables or an investor's own name; AIF and NBFC stay MISSING when the documents do not state them. The offer structure (net offer, QIB 50%, NII 15%, retail 35%) is reconciled to the documents within one share.
+
+---
+
+## 8. Outputs, versions and audit
+
+- **One canonical value per field.** Every output of a version is built from the snapshot frozen for it; `generate` asserts that the live values equal the snapshot.
+- **Evidence for every correction.** `POST /cases/{id}/fields/{name}/correct` returns 409 without a reason and a cited `doc_id` and `page`.
+- **Stale outputs.** A change after generation opens a new version and raises a `stale_outputs` exception; downloads carry `X-Output-Version` and `X-Outputs-Stale` headers.
+- **No-op regeneration.** If the snapshot, policy results, inputs, anchor rows, RHP lists and narrator are unchanged, `generate` returns the existing files (`"unchanged": true`).
+- **Manifest and verification.** `GET /cases/{id}/versions/{n}/verify` recomputes every file hash and compares the manifest with the stored snapshot. Full approval writes `Approval_Record.json`.
+- **IC note labels.** `[FACT]` extracted, `[CALC]` system calculation, `[AI]` AI narrative, `[PENDING REVIEWER]` a human placeholder (never labelled AI). The Recommendation section contains calculated lines only and a blank decision line.
+- **Exceptions** are ranked by severity and grouped: missing fields (with the document type that would supply each), nil-in-source cells, unverified citations, conflicts, stale market data, unparsed documents, unverified rules and unsupported calculations.
+- **PDF text.** Curly quotes, dashes and the rupee sign are converted to plain equivalents so the PDF never prints `?`.
+
+---
+
+## 9. Optional LLM features
 
 Off by default; nothing leaves the machine unless enabled.
 
-| Variable | Purpose |
-|---|---|
-| `IPO_LLM=anthropic` | Enables both the extraction LLM and the narrative LLM |
-| `ANTHROPIC_API_KEY` | Credentials (never returned by any endpoint) |
-| `IPO_LLM=openai_compat` | Any OpenAI-compatible endpoint: key in `LLM_API_KEY`, `IPO_LLM_BASE_URL` required, model in `IPO_LLM_MODEL` |
-| `IPO_LLM_EXTRACT=off` | Field extraction stays deterministic; only the narrative uses the LLM |
-| `IPO_LLM_BASE_URL` | Private / no-retention endpoint (strongly recommended) |
-| `IPO_LLM_MODEL` | Default `claude-sonnet-5-5` |
-
 ```bash
 set IPO_LLM=anthropic & set ANTHROPIC_API_KEY=...           # Windows cmd
-export IPO_LLM=anthropic ANTHROPIC_API_KEY=...              # macOS/Linux
+export IPO_LLM=anthropic ANTHROPIC_API_KEY=...              # macOS / Linux
+# any OpenAI-compatible endpoint
+export IPO_LLM=openai_compat LLM_API_KEY=... IPO_LLM_BASE_URL=https://... IPO_LLM_MODEL=...
 ```
+
+| Use | Behaviour |
+|---|---|
+| **Extraction** | One call per RHP section (not per field), cross-checked against the deterministic parser; disagreement becomes a conflict. `IPO_LLM_EXTRACT=off` disables it |
+| **Narrative** | Drafts sections such as company profile, strengths and risks. The model sees placeholder *names* and public context, **never values**; code fills the numbers. A guard rejects drafts that contain figures, magnitude words or investment-decision language, retries once, and otherwise leaves the section for a human |
 
 Rules that hold regardless of settings:
-- Only documents marked **public** are sent (RHP excerpts). The policy extract and exposure summary are CONFIDENTIAL and never appear in any prompt.
-- The narrative LLM sees placeholder *names* and public context, never values. Code fills the numbers. A guard rejects drafts containing figures, magnitude words or investment-decision language, then retries once; failures leave the section for a human.
-- Extraction makes one call per RHP section (not per field). Results are cross-checked against the table parser; disagreement is a conflict for the reviewer. Every AI draft is audit-logged as `ai_narrative`.
-- `GET /llm/status` shows whether it is enabled.
 
-## Tests
+- Only documents marked **public** are ever sent (RHP excerpts). The policy extract and exposure summary are confidential and never appear in any prompt.
+- Every AI draft, accepted or rejected, is audit-logged as `ai_narrative`.
+- `GET /llm/status` shows whether the LLM is enabled and which provider is configured (the key is never returned). Use a private / no-retention endpoint via `IPO_LLM_BASE_URL`.
 
-```bash
-python -m pytest -q
-```
+---
 
-390 tests pass (`python -m pytest`, 2026-12-16) and cover calc, policy, ingest, extraction, validation, review/audit, API, benchmark and the LLM wiring (with fakes). If pytest fails loading unrelated plugins in a crowded global environment, use `python -m pytest -q -p no:cacheprovider --disable-plugin-autoload`.
+## 10. OCR for scanned documents
 
-## Benchmark
+A page with (almost) no text layer that contains an image, or whose text layer is control codes, is read with local OCR (RapidOCR). Page images never leave the machine, so the confidential policy extract can be read too.
 
-Scores the seven evaluation criteria (extraction, numerical, traceability, policy, completeness, productivity, usability).
+- Pages are rendered at up to 300 dpi, capped at 2,400 px on the long side. Page numbers are the PDF's own, so citations and page images line up.
+- OCR text is emitted one cell per line like a text layer, so the same row and pattern parsers work; digit-only tokens get the usual `O`→`0`, `l`→`1` repair; cited numbers are still checked against the OCR text.
+- **Failure is explicit**, never an empty page: `OCRUnavailableError`, `OCRFailedError`, `LowOCRConfidenceError` (mean confidence below `IPO_OCR_MIN_CONFIDENCE`). They name the file and page.
+- **Cache.** Raw OCR output is cached under `data/ocr_cache/` keyed by the sha256 of the rendered page image, so re-extracting the same scans is near-instant. The cache holds page text, so it is git-ignored.
+- **Speed.** Dense and large-format pages take minutes each on CPU (the Tonbo pack's scanned pages took about 35 minutes the first time); later runs read the cache. Reviewers should check OCR-sourced values against the page image.
 
-```bash
-python -m app.benchmark.run benchmark/demo/spec.yaml --out benchmark/out          # synthetic pack, deterministic only
-python -m app.benchmark.run benchmark/tonbo/spec.yaml --out benchmark/out_tonbo   # real Tonbo RHP (place Red-Herring-Prospectus.pdf at the repo root; not committed)
-python -m app.benchmark.run benchmark/demo/spec.yaml --out benchmark/out_llm --llm   # with LLMs (needs env above)
-```
+---
 
-Exit code 1 if any measured criterion misses target; 2 if `--llm` is requested but unconfigured. Criteria without inputs (numerical, policy, productivity on the Tonbo spec) are reported NOT MEASURED, not scored. Completeness on an RHP-only run is low by nature: price band, valuation and anchor need later documents. The demo pack is synthetic and is expected to miss some targets.
-
-Gold labels come from a workbook: `python -m app.benchmark.gold_import Gold.xlsx benchmark/tonbo/gold.yaml`, then add `contains` phrases for text fields and PDF `page`s by hand (the workbook cites printed page numbers; the system cites PDF pages, printed + 5 for this RHP). For the real run, add the Tonbo documents, a hand-labelled gold set and the bank's sample IPO Working/IC Note to a new spec. See `benchmark/README.md`.
-
-## Configuration
+## 11. Configuration files
 
 | File | Content |
 |---|---|
-| `config/mandatory_fields.yaml` | Fields to extract: aliases, units, periods, `rhp_section` (one title or a list), `patterns` (regex, group 1 = value, a `[●]` capture means "not disclosed"), `na_patterns` (document says it does not apply), `tables`/`rules: false` to switch a source off |
-| `config/ic_note_template.yaml` | IC Note sections per IPO type (Mainboard/SME), placeholders, RHP context sections |
-| `config/ipo_types.yaml` | IPO type settings |
-| `config/policy/rules.yaml` | Versioned policy rules; must be human-verified and checksummed |
+| `config/mandatory_fields.yaml` | Field catalogue: aliases, units, periods, `rhp_section`, regex `patterns` (group 1 = value; a `[●]` capture means "not disclosed"), `na_patterns` ("does not apply"), per-document `sources:` |
+| `config/field_coverage.yaml` | Maps the problem statement's mandatory-field categories to catalogue fields, or to a documented gap |
+| `config/ic_note_template.yaml` | IC Note sections for mainboard and SME, including RHP context sections and placeholders |
+| `config/ipo_types.yaml` | Per-IPO-type settings |
+| `config/policy/rules.yaml` | Versioned policy rules, clause references, quotes, verification flags, policy checksum |
+| `config/users.yaml` | Users, roles and password hashes (**git-ignored**; template in `users.example.yaml`) |
 
-If the real RHP's table-of-contents titles differ from `rhp_section` values (for example "Our Business", "Risk Factors"), update them or the section comes back as not found.
+If the real RHP's contents titles differ from a field's `rhp_section` (for example "Our Business", "Risk Factors"), update them or the section comes back as not found.
 
-## Confidential data and known limitations
+---
 
-- The bank's policy extract and Capital Market Exposure summary are CONFIDENTIAL inputs. They are read locally, are never placed in an LLM prompt, are masked by role, and the files that hold them (`usecase 2_IPO Working Note/`, `data/`, `config/users.yaml`, the demo case state) are **not committed**. Outputs that contain exposure figures can only be downloaded by a role cleared for them.
-- Policy: four rule lines are blacked out in the supplied extract, and it states no policy version or date; those rules are NOT VERIFIABLE until the unredacted clause is supplied. RBI defaulter status is a reviewer attestation only. Net worth of the bank is not in any document; enter it under Bank parameters.
-- Sample IPO Working differences that are definitions, not errors: the sample's P/B of 2.65x adds the offer-for-sale issue size to the net-worth denominator (the IC note shows it as a labelled comparison line only), its net worth and promoter holding differ from the RHP's.
-- AIF and NBFC anchor allocations stay MISSING: the anchor letter has no category column, and a category is only taken when an investor's own name states it.
-- Interim figures (three months to 30 Jun 2026) are shown "not annualised" and never enter FY calculations.
-- First extraction of scanned documents is slow (local OCR, minutes per large page); later runs read the page cache. Excel formulas were checked with a Python evaluator, not opened in Excel. No LLM has been run against a live API. Authentication is a prototype (no SSO/MFA).
+## 12. Security, roles and confidential data
 
-## Layout
+- **Roles.** analyst, reviewer, approver. Confidential fields are masked by role, as are results derived from the confidential exposure summary (utilisation, headroom, limits). When a case holds confidential data, generated files can only be downloaded by a cleared role (approver).
+- **Secure mode (default, fails closed).** Login at `POST /auth/login`, then `Authorization: Bearer <token>`; `X-User` / `X-Role` headers are ignored. With no users file, login returns 503 and every protected endpoint returns 401.
+- **Prototype limits.** Static users file, PBKDF2 hashes, in-memory sessions (8 h, lost on restart), login throttling (5 failures / 5 min). No SSO, MFA, password reset or per-case access control.
+- **Case ids** are validated, paths must stay inside `data/cases/`, and creating a case whose id exists returns 409 and never overwrites.
+- **Conflict observations** can only be set by reviewers and approvers; every update is audit-logged and a changed conflict reopens with its earlier resolution kept in history.
+- **Not committed:** the bank's policy extract and exposure slide (the `usecase 2_IPO Working Note/` folder), `data/`, `config/users.yaml`, the demo case state and the sample documents. Keep API keys in the environment, not in files.
+
+---
+
+## 13. API reference
+
+Interactive documentation: <http://localhost:8000/docs>. All `/cases/...` routes need authentication and are role-checked.
+
+| Area | Endpoints |
+|---|---|
+| Auth | `GET /auth/mode`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` |
+| Cases | `POST /cases`, `GET /cases`, `POST /cases/{id}/documents`, `GET /cases/{id}/documents` |
+| Extraction | `POST /cases/{id}/extract` (synchronous), `POST /cases/{id}/extract/start` (background), `GET /cases/{id}/extract/status`, `POST /cases/{id}/extract/cancel` |
+| Fields | `GET /cases/{id}/fields`, `POST /cases/{id}/fields/{name}/accept`, `/correct`, `/comment`, `/acknowledge-citation`, `GET /cases/{id}/fields/{name}/page-image` |
+| Conflicts | `PUT /cases/{id}/observations`, `GET /cases/{id}/conflicts`, `POST /cases/{id}/conflicts/{field}/resolve` |
+| Inputs | `PUT /cases/{id}/inputs`, `GET /cases/{id}/inputs`, `PUT /cases/{id}/exposure`, `PUT /cases/{id}/ratings`, `PUT /cases/{id}/anchor`, `PUT /cases/{id}/scenarios` |
+| Analysis | `POST /cases/{id}/policy/run`, `GET /cases/{id}/metrics`, `GET /cases/{id}/exceptions` |
+| Outputs | `POST /cases/{id}/generate`, `GET /cases/{id}/outputs`, `GET /cases/{id}/outputs/{name}?version=n` |
+| Versions | `GET /cases/{id}/versions`, `GET /cases/{id}/versions/{n}/verify`, `GET /cases/{id}/diff?a=1&b=2`, `GET /cases/{id}/audit`, `POST /cases/{id}/approve` |
+| LLM | `GET /llm/status` |
+
+---
+
+## 14. Testing and benchmark
+
+### 14.1 Automated tests
+
+```bash
+cd ipo_copilot
+python -m pytest -q
+```
+
+**390 tests pass** (2026-12-16). They cover calculations, policy, ingest, extraction, validation, review and audit, the API, the benchmark and the LLM wiring (with fakes). If pytest fails loading unrelated plugins in a crowded global environment, run `python -m pytest -q -p no:cacheprovider --disable-plugin-autoload`.
+
+### 14.2 Benchmark harness
+
+Scores the seven evaluation criteria on a case spec and writes `report.json` and `report.md`.
+
+```bash
+python -m app.benchmark.run benchmark/demo/spec.yaml     --out benchmark/out        # synthetic pack
+python -m app.benchmark.run benchmark/uc2_pack/spec.yaml --out benchmark/out_uc2    # Tonbo UC2 pack (documents supplied separately)
+python -m app.benchmark.run benchmark/demo/spec.yaml     --out benchmark/out_llm --llm   # with the LLMs (needs section 9 env)
+python -m app.benchmark.coverage <spec.yaml> --out <dir>                            # per-field coverage report
+```
+
+Exit code 1 if a measured criterion misses its target; 2 if `--llm` is requested but not configured. A criterion with no inputs is reported **NOT MEASURED**, never counted as a pass.
+
+### 14.3 Results on the Tonbo UC2 pack (no LLM)
+
+| Criterion | Target | Result |
+|---|---|---|
+| Extraction accuracy | ≥ 95% | **100%** (30/30 gold fields) |
+| Numerical accuracy | 100% | **100%** (14/14 metrics vs an independent exact-fraction recomputation; 6/6 hand-verified: PAT margin 13.75%, P/E lower band 74.87, mcap/sales 11.06x, ROCE 14.54 / 27.41 / 67.76%) |
+| Source traceability | 100% | **100%** (273/273 facts) |
+| Policy compliance | 100% | **100%** (10/10 checks, 0 missing-input leaks, 4/4 hand-verified: free float 21.2528%, bank holding 0.5935%, allotment ₹23.80 cr, 8,499,981 maximum shares) |
+| Output completeness | ≥ 90% | **100%** (14 sections) |
+| Productivity | ≥ 60% | **86.8%** saved against an **estimated** manual baseline of 240 min + 30 min review (assumptions; no analyst was timed); 1.8 min system compute |
+| Usability and auditability | demonstrated | **100%** (6/6 scripted steps) |
+
+Timing: 109 s end to end with a warm OCR cache; the first extraction of the scanned pages is much slower (section 10). The gold set (`benchmark/uc2_pack/gold.yaml`) combines the sample IPO Summary values with values verified by hand against the RHP and exchange documents; two sample values are deliberately excluded because the sample defines them differently (net worth 610.84 cr vs the RHP's 5,531.59 mn; promoter holding 18.58% incl. promoter group vs 17.43%). Full details: `benchmark/uc2_pack/RESULTS.md` and `benchmark/README.md`.
+
+---
+
+## 15. Repository layout
 
 ```
+README.md                      this file
+IPO_Copilot_Submission_Description.md   submission write-up
+IPO_Copilot_AUthority_UC2_Idea_Phase_v2.(pdf|pptx)   idea-phase deck
 ipo_copilot/
   app/
-    api/        FastAPI endpoints
-    ingest/     document registry, PDF/OCR parsing, snapshots
-    extract/    section index, table parser, LLM client, dual extractor
-    validate/   source hierarchy, conflicts, exception report
-    calc/       deterministic financial, anchor and limit math
-    policy/     rules engine, rating logic, runner
-    generate/   IPO Working (xlsx), IC Note (docx/pdf), narrative guard
-    audit/      review session, versions, diff, audit export
-    benchmark/  scoring harness
-    pipeline.py Case orchestration     llm_factory.py env-driven LLM setup
-  frontend/     React + Vite UI
-  tests/        pytest suite
+    api/         FastAPI application (routes, auth, role checks)
+    core/        models, access control, verification helpers
+    ingest/      document registry, PDF text and OCR parsing, snapshots
+    extract/     section index, table / text-row parsers, multi-document patterns,
+                 anchor letter, exposure slide, rating, RHP lists and peer table, LLM client
+    validate/    source hierarchy, conflicts, exception report
+    calc/        financial metrics, periods, anchor analysis, provenance (lineage and trust)
+    policy/      rules engine, rating logic, runner, verification against the policy text
+    generate/    IPO Working (xlsx), IC Note (docx / pdf), narrative and its guard
+    audit/       review session, versions, diff, audit export
+    benchmark/   scoring harness, coverage, gold import
+    pipeline.py  Case orchestration         store.py   JSON persistence
+    jobs.py      background jobs            auth.py    users, hashing, sessions
+    llm_factory.py, llm_openai_compat.py    optional LLM providers
+  config/        field catalogue, IC note template, policy rules, users template
+  frontend/      React + Vite UI (src/App.jsx, Inputs.jsx, Metrics.jsx, api.js ...)
+  scripts/       load_demo_case.py
+  benchmark/     demo (synthetic), uc2_pack (spec, gold, results), tonbo*, README
+  tests/         pytest suite
+  data/          cases and OCR cache (git-ignored, confidential)
 ```
 
-## OCR for scanned pages
+---
 
-A page with (almost) no text layer that contains an image, or that renders as non-blank, is read with a local OCR engine (RapidOCR, `pip install -e ".[ocr]"`). Page images never leave the machine, so the confidential policy extract can be OCRed too.
+## 16. Status and known limitations
 
-- Page numbers are the PDF's own (1-based), so citations and page images line up. `ParsedPage.method` is `text`, `ocr` or `blank` (a page whose pixels are verified empty); OCR pages carry the mean line confidence.
-- OCR text is emitted one cell per line, like a text layer, so the text-row and pattern extractors work on it; consecutive multi-column rows are also returned as `tables`. Digit-only tokens get the usual `O`->`0`, `l`->`1` repair. Cited numbers are still checked against the OCR text.
-- Failure is explicit, never an empty page: `OCRUnavailableError` (no engine installed), `OCRFailedError` (engine error, or no text on a page that is not blank), `LowOCRConfidenceError` (mean confidence below `IPO_OCR_MIN_CONFIDENCE`, default 0.60). They name the file and page; the API returns 422 and extraction jobs fail with that message. In the whole-document RHP scan, unreadable pages are recorded in `Case.ocr_notes` and only abort extraction if a page needed for a field is unreadable.
-- Limits: small print is recovered less reliably than a text layer (the price-band simulation recovered 82% of 4+ character numbers at 200 dpi), and OCR can drop spaces between words, so patterns that need them may miss. Reviewers should check OCR-sourced values against the page image. OCR is slow on CPU (about a minute per dense page).
+**Done and verified:** the full pipeline from upload to approved, versioned outputs; extraction on the real Tonbo RHP and pack with deterministic rules only; policy engine with the verification gate; seven-criterion benchmark; 390 tests.
 
-## Field coverage
+Known limitations (stated plainly):
 
-`config/field_coverage.yaml` maps the problem statement's mandatory-field categories (issuer, issue, financial, valuation, market, risk, objects of the offer, anchor) to catalogue fields, or to a documented gap with the reason. `python -m app.benchmark.coverage <spec.yaml> --out <dir>` runs the pipeline on a document set and reports, per field, its source document types, the cited document and page, and its status (extracted, MISSING, NOT_APPLICABLE, conflict, low confidence). MISSING and NOT_APPLICABLE are kept separate. A catalogue field may name `sources:` per document type (Prospectus, Basis for Offer Price, Basis of Allotment, Post-Offer Report, Price Band advertisement, Anchor notice) and the extractor reads every registered document of those types, flagging disagreements as conflicts. See `ipo_copilot/benchmark/tonbo_multidoc/coverage_report.md` for the Tonbo run.
+- **Redacted policy.** Four rule lines (free float, single-issuer, annual IPO and capital-market-exposure limits) are blacked out in the supplied extract, and it states no policy version or date. Those rules are NOT VERIFIABLE until the unredacted clause is supplied; the overall policy result stays PARTIAL. The bank's net worth is in no document and must be entered under Bank parameters.
+- **Sample-definition differences** are not errors: the sample P/B of 2.65x (comparison line only), net worth and promoter holding differ from the RHP's.
+- **AIF / NBFC anchor allocations** stay MISSING: the anchor letter has no category column.
+- **Interim figures** (three months to 30 Jun 2026) are "not annualised" and excluded from FY calculations.
+- **Catalogue coverage.** Summary-financial statements are covered; segment, ratio and notes-level figures are not. `public_shareholding_post_issue` has no checkable gold value and is a critical gap until a reviewer enters it with an RHP page.
+- **OCR** of small print is less reliable than a text layer; price-band advertisements are low quality; scanned pages are slow the first time.
+- **Excel** formulas were checked with a Python evaluator, not opened in Excel.
+- **LLM paths** have only been tested with fakes, never against a live API.
+- **Authentication** is a prototype (no SSO / MFA, in-memory sessions); storage is unencrypted JSON. **Do not use with real data** until SSO and proper storage are added.
+- The productivity baseline is an estimate, not a timed measurement.
 
-## Security notes
+---
 
-- Treat everything in `data/` as confidential. It is not encrypted.
-- Keep API keys in the environment, not in files in this directory.
-- Run behind SSO / a real identity provider before any non-local use (see *Authentication* for what the prototype does and does not cover).
+## 17. Troubleshooting
 
-## Authentication
-
-- **Secure mode (default, fails closed).** Users sign in with `POST /auth/login` and send `Authorization: Bearer <token>`. The role comes from the server-side user record; `X-User`/`X-Role` headers are ignored. With no users file, login returns 503 and every protected endpoint returns 401. Any unrecognised `IPO_AUTH_MODE` value is treated as secure.
-- **Users file** `config/users.yaml` (path via `IPO_USERS_FILE`; git-ignored, never commit it): `users: [{username: alice, role: reviewer, password_hash: "pbkdf2_sha256$..."}]`, roles `analyst|reviewer|approver`. Create a hash with `python -m app.auth hash` (min. 12 characters). See `config/users.example.yaml`.
-- **Dev mode.** `IPO_AUTH_MODE=dev-insecure` re-enables self-asserted `X-User`/`X-Role` headers for local demos. It prints a startup warning, adds an `X-Auth-Mode` response header and shows a DEV-INSECURE badge in the UI. Anyone who can reach the server can claim approver; never use it with real data.
-- **Limits of this prototype.** Static users file, PBKDF2 hashes, in-memory sessions (8 h, lost on restart), per-username login throttling (5 failures / 5 min). No SSO, MFA, password reset or per-case access control; every signed-in user can see all cases their role is cleared for.
-- **Case ids** must match `[A-Za-z0-9][A-Za-z0-9_-]{0,63}`; anything else is rejected, resolved paths must stay inside `data/cases/`, and creating a case whose id already exists returns 409 and never overwrites it.
-- **Conflict observations**: only reviewers/approvers may set them (analysts get 403, including for clearing). Every update is audit-logged. Updating observations keeps existing resolutions when the conflicting values are unchanged; if the values change, the conflict is reopened and the earlier resolution is kept in its `history`.
-
-## Extraction progress and cancellation
-`POST /cases/{id}/extract/start` runs extraction as a background job; `GET /cases/{id}/extract/status` returns real counters (stage, pages or fields done of total, percent, elapsed); `POST /cases/{id}/extract/cancel` stops it. A cancelled or failed run changes nothing on the case. The UI polls this and shows a progress bar, a Stop button and success / failure / cancelled messages. The older synchronous `POST /cases/{id}/extract` still works.
-
-## IC note labels
-`[FACT]` extracted, `[CALC]` system calculation, `[AI]` AI narrative, `[PENDING REVIEWER]` a placeholder a human must fill (never labelled AI). Low-confidence values are marked UNVERIFIED and kept out of the AI narrative unless a reviewer accepts or corrects them.
-
-## Output consistency and versions
-- **One canonical value per field.** Outputs are built from the same effective fields that are frozen into the version snapshot, and `generate` asserts they match. Excel, Word, PDF, exceptions and audit CSV for a version therefore agree.
-- **Corrections need evidence.** `POST /cases/{id}/fields/{name}/correct` returns 409 without a reason and a cited `doc_id` and `page`. Resolving a source conflict (`/conflicts/{field}/resolve`) always applies the chosen value as a cited correction, replacing any earlier correction, so the audit log and the outputs cannot disagree.
-- **Stale outputs.** A correction made after generation opens a new version. `GET /cases/{id}/versions` returns `outputs_status` (`stale` when the files belong to an older version); the Versions tab shows a banner and the exception report gains a `stale_outputs` row. Approval is refused until outputs are generated for the current version. Earlier versions are never rewritten.
-- **Manifest and verification.** Each `v{n}/` folder holds `Version_Manifest.json` (field values, metrics, sha256 of every file). `GET /cases/{id}/versions/{n}/verify` recomputes the hashes and compares them with the snapshot; full approval also writes `Approval_Record.json`. Output downloads carry `X-Output-Version` and `X-Outputs-Stale` headers.
-- **Nil cells stay MISSING.** A table cell printed as "-" is never stored as 0; the field is MISSING with an excerpt naming the page. A reviewer may enter 0 with a citation. Until then dependent metrics (total debt, capital employed, EV multiples, debt-to-equity, ROCE) are reported as not calculated. `NOT_APPLICABLE` (for example fresh issue size in a pure offer for sale) is shown as such, not as 0.
-- **Calculation inputs** follow the RHP's definitions: EBIT = EBITDA - depreciation and amortisation; capital employed = total equity - intangibles - capital work in progress + long- and short-term borrowings + deferred tax liabilities (net); total debt = long- plus short-term borrowings. See `app/calc/provenance.py`.
-- **Anchor sheet** lists extracted `anchor_*` fields with document and page (MISSING shown as MISSING), reconciles category allocations to anchor shares and anchor share of the QIB portion, and marks the per-investor analysis "not calculated" until an allocation list is supplied via `PUT /cases/{id}/anchor`.
-- **IC note and exceptions.** Items are labelled FACT, CALC, AI or PENDING REVIEWER; narrative sections with no draft stay PENDING. Exceptions also list missing inputs (anchor allocations, exposure summary, no figures assumed) and unverified calculations.
-
-## Running a document pack (UC2 Tonbo pack)
-Register the files with these types: Tonbo RHP `rhp`; Anchor Intimation Letter `anchor_letter`; NSE Issue Information and Security Parameters `market_snapshot` (each needs `retrieved_at`; use the time printed on the page, none is invented); Rating Rationale `rating_rationale`; price-band ads `price_band_ad`; policy extract `policy_extract` and Capital Market Exposure slide `exposure_summary` (both confidential, never sent to an LLM). Results and the comparison with the expected workbook are in `ipo_copilot/benchmark/uc2_pack/RESULTS.md`: 17 of 19 scored fields match, calculations (EPS, P/E, market cap) match to the digit, extraction took about 13 minutes because of local OCR.
-- **OCR:** a page whose text layer is control codes (not just empty) is OCRed; images are rendered at up to 300 dpi but no larger than 2400 px on the long side. Image-only newspaper pages are slow (about a minute each).
-- **Spaceless OCR text:** a document-source pattern that finds nothing is retried with spaces optional (display type often OCRs as `BID/OFFEROPENSON:THURSDAY,OCTOBER15,2026`).
-- **Anchor letter:** rows that do not add up to the letter's TOTAL reject the whole table (reported as an `unparsed_document` exception). Categories (mutual fund, insurer) come only from the letter's own category tables; others are "other". Lock-in is "not calculated" unless supplied.
-- **Ratings:** a rating of bank facilities stays a facility rating; the rating rule then asks a person to decide applicability.
-- **Exposure slide:** limits expressed as a % of net worth stay percentages; no rupee limit is derived.
-- **Policy verification** tolerates OCR spacing and quote marks (letters and digits compared in order); the number in the threshold must still appear in the quote and the clause heading must precede it.
-
+| Symptom | Cause and fix |
+|---|---|
+| Every API call returns 401, login returns 503 | Secure mode with no users file: create `config/users.yaml` (section 4.3) or, for a local demo only, set `IPO_AUTH_MODE=dev-insecure` |
+| UI shows network errors | The API is not running on port 8000 (or the UI proxy is pointing elsewhere); start `uvicorn` from `ipo_copilot/` |
+| "section not found" for a field | The RHP's contents title differs from the field's `rhp_section`; adjust `config/mandatory_fields.yaml` |
+| Extraction fails naming a page (OCR error) | The page is unreadable or below the confidence threshold: supply a cleaner scan or lower `IPO_OCR_MIN_CONFIDENCE` knowingly; `pip install -e ".[ocr]"` if the engine is missing |
+| Extraction seems stuck on scanned documents | It is running OCR (minutes per large page on CPU); progress shows in the status bar and the next run reads the cache |
+| A metric shows "not calculated" | An input is missing; the reason names it. A `-` printed in the RHP stays MISSING until a reviewer enters 0 with a page citation |
+| Download refused (403) | The case holds confidential exposure data; only a cleared role (approver) may download outputs |
+| Approval refused | Open high/critical exceptions, an unacknowledged unverified citation, or stale outputs: regenerate and resolve the listed items |
+| "Generate" returned the same version | Nothing changed since the last generation (by design); change an input or field to open a new version |
+| pytest cannot load plugins | `python -m pytest -q -p no:cacheprovider --disable-plugin-autoload` |
+| Excel-formula tests are skipped | `pip install -e ".[xlcheck]"` |
+| Windows paths with spaces | Quote them, for example `"usecase 2_IPO Working Note/..."`, and use forward slashes in spec files |
