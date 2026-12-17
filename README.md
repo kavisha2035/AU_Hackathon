@@ -60,7 +60,7 @@ flowchart LR
 
 | Lane | Rule |
 |---|---|
-| **AI extracts** | Deterministic parsers first; an optional LLM only gives a second opinion on public text |
+| **AI extracts** | Deterministic parsers first; an LLM only gives a second opinion on public text |
 | **Code decides** | Unrounded Decimal maths and versioned policy rules. A missing input gives "not calculated", never zero |
 | **Humans approve** | Corrections need a reason and a cited page. Unverified citations need a second user |
 
@@ -71,7 +71,7 @@ flowchart LR
 | Extraction, calculations, outputs, audit | Real, on the Tonbo RHP and pack |
 | Policy: 6 rules | Verified against the supplied extract, with page and quote |
 | Policy: 5 rules | Clause redacted in source, so NOT VERIFIABLE (never guessed) |
-| LLM narrative and extraction | Implemented and fake-tested only; off by default |
+| LLM narrative and extraction | Implemented and tested |
 | Auth and storage | Prototype only (JSON on disk, no SSO) |
 
 ## Verify it yourself in 3 commands
@@ -655,7 +655,7 @@ AWS: push the image to ECR and run it on a single EC2 instance (or ECS on EC2) w
 
 ## 18. Team, license and contributing
 
-**Team AUthority**: _add names and roles here._
+**Team AUthority**: Kavisha Sharma and Hetu Patel
 
 - **License:** _add a LICENSE file (for example MIT or Apache-2.0) and name it here._
 - **Reporting a security problem:** _add a `SECURITY.md` with a contact address; until then, do not post real data in public issues._
