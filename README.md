@@ -17,8 +17,7 @@ From a 400-page RHP to a cited IC Note and a live-formula IPO Working in minutes
 
 ## Live Demo (Deployed on AWS EC2)
 
-- **Web App:** <http://13.53.89.228:8000>
-- **API Docs (Swagger):** <http://13.53.89.228:8000/docs>
+- **Web App:** <https://13-53-89-228.sslip.io/>
 - **Demo Credentials (`approver` role):** Username `approver1` · Password `Kavisha@2005`
 - **Pre-loaded Case:** `tonbo_ipo_2026` (9 registered documents, 282 extracted fields with side-by-side page images)
 
