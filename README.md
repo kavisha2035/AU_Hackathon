@@ -203,11 +203,6 @@ cd frontend
 npm install
 ```
 
-### 3.4 Storage
-
-Cases are saved as JSON after every change: `data/cases/<case_id>/state.json`, with the uploaded documents under `registry/` and each generated version under `v1/`, `v2/` ... There is no database. Treat `data/` as confidential: it is **not encrypted** and is git-ignored.
-
----
 
 ## 4. Running the application
 
@@ -252,21 +247,7 @@ python scripts/load_demo_case.py [--from DIR] [--force]       # copies DIR to da
 
 `DIR` defaults to `benchmark/uc2_pack/demo_state` (or `$IPO_DEMO_STATE`): a case folder from an earlier run. It contains redacted internal bank data, so it is **not committed**; build it once by running the pack and copying that case folder.
 
-### 4.5 Environment variables
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `IPO_AUTH_MODE` | secure | `dev-insecure` enables header-based users (local only) |
-| `IPO_USERS_FILE` | `config/users.yaml` | Path of the users file |
-| `IPO_LLM` | off | `anthropic` or `openai_compat` (section 9) |
-| `ANTHROPIC_API_KEY` / `LLM_API_KEY` | – | Credentials, never returned by any endpoint |
-| `IPO_LLM_BASE_URL`, `IPO_LLM_MODEL` | – / `claude-sonnet-5-5` | Private endpoint and model |
-| `IPO_LLM_EXTRACT` | on | `off`: extraction stays deterministic, only the narrative uses the LLM |
-| `IPO_OCR_MIN_CONFIDENCE` | 0.60 | Reject OCR pages whose mean confidence is lower |
-| `IPO_OCR_CACHE` | on | `off` disables the OCR page cache |
-| `IPO_OCR_CACHE_DIR` | `data/ocr_cache` | Location of the OCR cache |
-
----
 
 ## 5. Using the application (step by step)
 
@@ -452,13 +433,6 @@ Per-investor allocations (from the anchor letter, or `PUT /cases/{id}/anchor`) g
 
 Off by default; nothing leaves the machine unless enabled.
 
-```bash
-set IPO_LLM=anthropic & set ANTHROPIC_API_KEY=...           # Windows cmd
-export IPO_LLM=anthropic ANTHROPIC_API_KEY=...              # macOS / Linux
-# any OpenAI-compatible endpoint
-export IPO_LLM=openai_compat LLM_API_KEY=... IPO_LLM_BASE_URL=https://... IPO_LLM_MODEL=...
-```
-
 | Use | Behaviour |
 |---|---|
 | **Extraction** | One call per RHP section (not per field), cross-checked against the deterministic parser; disagreement becomes a conflict. `IPO_LLM_EXTRACT=off` disables it |
@@ -620,18 +594,7 @@ Known limitations (stated plainly):
 
 ---
 
-## Deploying (Docker / AWS)
 
-One image serves the API under `/api` and the built UI at `/` (`app/api/web.py`).
-
-```bash
-docker build -t ipo-copilot .
-docker run -p 8000:8000 -v ipo_data:/app/data \
-  -e GEMINI_API_KEY=... -e IPO_LLM=gemini ipo-copilot        # LLM optional
-# put users.yaml (see config/users.example.yaml) in the volume as /app/data/users.yaml, then open http://localhost:8000
-```
-
-AWS: push the image to ECR and run it on a single EC2 instance (or ECS on EC2) with an EBS volume mounted at `/app/data`; 4 GB RAM or more if you will OCR scanned PDFs. Put it behind an ALB or Caddy/nginx with HTTPS (logins send passwords) and restrict the security group to your users. Keep **one** container and one worker: login sessions are in memory and cases are JSON files on the volume. Never set `IPO_AUTH_MODE=dev-insecure` on a public host. Pass API keys as environment variables or AWS Secrets Manager, never in the image. Back up the volume; it holds the confidential case data.
 
 ## 17. Troubleshooting
 
